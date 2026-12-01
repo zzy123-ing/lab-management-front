@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>工作台 - 实验室管理系统</title>
+    <link rel="stylesheet" href="./css/main.css">
+    <style>
+        .card-wrap{
+            display: flex;
+            gap:20px;
+            margin:30px 0;
+        }
+        .card{
+            flex:1;
+            background:#fff;
+            padding:20px;
+            border-radius:10px;
+            box-shadow:0 2px 8px #00000015;
+        }
+        .card h3{
+            margin-bottom:8px;
+        }
+        .back{
+            color:#2b78e4;
+            text-decoration:none;
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <h1>工作台</h1>
+        <p>欢迎进入实验室管理系统</p>
+        <a class="back" href="./index.html">返回首页</a>
+
+        <div class="card-wrap">
+            <div class="card">
+                <h3>待办预约审批</h3>
+                <p>暂无待办数据</p>
+            </div>
+            <div class="card">
+                <h3>我的预约</h3>
+                <p>暂无预约记录</p>
+            </div>
+            <div class="card">
+                <h3>消息通知</h3>
+                <p>暂无消息</p>
+            </div>
+        </div>
+
+        <nav>
+            <a href="./labs.html">实验室列表</a>
+            <a href="./booking.html">预约申请</a>
+            <a href="./messages.html">消息中心</a>
+        </nav>
+    </div>
+    <script type="module">
+        import { api } from './js/api.js'
+        console.log("工作台页面加载完成");
+    </script>
+</body>
+</html>
