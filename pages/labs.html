@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>实验室列表 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { getLabs } from '../js/mock.js'
+
+    const main = mountLayout('labs.html')
+
+    if (main) {
+      main.innerHTML = `
+        <h2>实验室列表</h2>
+        <p class="page-desc">共 <strong id="total">0</strong> 间实验室，状态为「开放」的可直接发起预约。</p>
+
+        <div class="toolbar">
+          <div class="field">
+            <label for="kw">关键字</label>
+            <input id="kw" type="search" placeholder="实验室名称 / 位置">
+          </div>
+          <div class="field">
+            <label for="st">状态</label>
+            <select id="st">
+              <option value="">全部状态</option>
+              <option value="开放">开放</option>
+              <option value="维护中">维护中</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" type="button" id="searchBtn">查询</button>
+        </div>
+
+        <div id="tableBox"></div>
+      `
+
+      const kw = document.getElementById('kw')
+      const st = document.getElementById('st')
+      const total = document.getElementById('total')
+      const tableBox = document.getElementById('tableBox')
+
+      function render() {
+        const rows = getLabs(kw.value, st.value)
+        total.innerText = rows.length
+
+        if (!rows.length) {
+          tableBox.innerHTML = '<p class="empty-tip">没有符合条件的实验室，请调整查询条件</p>'
+          return
+        }
+
+        tableBox.innerHTML = `
+          <table class="table">
+            <caption>实验室列表（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">编号</th>
+                <th scope="col">实验室名称</th>
+                <th scope="col">位置</th>
+                <th scope="col">容量</th>
+                <th scope="col">主要设备</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td>${r.id}</td>
+                  <td>${r.name}</td>
+                  <td>${r.location}</td>
+                  <td>${r.capacity} 人</td>
+                  <td>${r.devices}</td>
+                  <td><span class="tag ${r.status === '开放' ? 'tag-ok' : 'tag-warn'}">${r.status}</span></td>
+                  <td>
+                    ${r.status === '开放'
+                      ? `<a class="btn btn-primary" href="./booking-apply.html?labId=${r.id}">预约</a>`
+                      : '<span class="text-muted">维护中，暂不可预约</span>'}
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`
+      }
+
+      document.getElementById('searchBtn').addEventListener('click', render)
+      kw.addEventListener('keydown', e => { if (e.key === 'Enter') render() })
+      st.addEventListener('change', render)
+
+      render()
+    }
+  </script>
+</body>
+</html>
