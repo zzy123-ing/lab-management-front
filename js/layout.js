@@ -1,6 +1,4 @@
-// js/layout.js
-// 公共布局：顶栏 + 侧边栏 + 登录拦截，所有 pages 下的业务页统一调用 mountLayout()
-
+// js/layout.js —— 业务页公共布局（顶栏 + 侧边栏 + 登录拦截）
 import { checkLogin, getRole, logout } from './auth.js'
 import { t, getLang, setLang } from './utils.js'
 import { showSuccess } from './ui.js'
@@ -12,6 +10,7 @@ const MENUS = {
     ['applyLab', 'apply-lab.html'],
     ['myBooking', 'my-booking.html'],
     ['bookingApply', 'booking-apply.html'],
+    ['useConfirm', 'use-confirm.html'],
     ['equipmentList', 'equipment-list.html'],
     ['message', 'message.html']
   ],
@@ -25,6 +24,7 @@ const MENUS = {
     ['dashboard', 'dashboard.html'],
     ['labManage', 'lab-manage.html'],
     ['bookingAudit', 'booking-audit.html'],
+    ['exceptionTodo', 'exception-todo.html'],
     ['equipmentStock', 'equipment-stock.html'],
     ['message', 'message.html']
   ],
@@ -41,7 +41,6 @@ const ROLE_NAME = {
   super_admin: '超级管理员'
 }
 
-// 根据当前页面位置拼链接：首页在根目录，业务页在 pages 目录
 function href(file) {
   const inPages = location.pathname.indexOf('/pages/') !== -1
   if (!inPages) return './pages/' + file
@@ -96,9 +95,7 @@ export function mountLayout(activeFile) {
     document.dispatchEvent(new CustomEvent('langchange'))
   })
 
-  logoutBtn.addEventListener('click', () => {
-    logout()
-  })
+  logoutBtn.addEventListener('click', () => logout())
 
   render()
   return document.getElementById('main')
