@@ -35,3 +35,185 @@ nav a{
 nav a:hover{
   background:#1c5fb8;
 }
+
+/* ========== 公共布局：顶栏 + 侧边栏 + 主内容 ========== */
+body:has(.layout-wrap){
+  padding:0;
+}
+.layout-wrap{
+  display:flex;
+  min-height:100vh;
+}
+.layout-body{
+  flex:1;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+}
+.layout-header{
+  height:56px;
+  background:#222b38;
+  color:#fff;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:0 20px;
+}
+.layout-header-title{
+  font-size:18px;
+}
+.layout-header-right{
+  display:flex;
+  gap:12px;
+  align-items:center;
+}
+.layout-header-right button{
+  background:#3a4759;
+  border:none;
+  color:#fff;
+  padding:6px 12px;
+  border-radius:4px;
+  cursor:pointer;
+  font-size:14px;
+}
+.layout-header-right button:hover{
+  background:#4b5b70;
+}
+
+.layout-sidebar{
+  width:220px;
+  flex-shrink:0;
+  background:#2f3b4c;
+  padding-top:10px;
+}
+.layout-sidebar a{
+  display:block;
+  color:#c5c8ce;
+  text-decoration:none;
+  padding:12px 20px;
+  font-size:14px;
+}
+.layout-sidebar a:hover{
+  background:#3a4759;
+  color:#fff;
+}
+.layout-sidebar a.active{
+  background:#2b78e4;
+  color:#fff;
+  border-left:4px solid #fff;
+  padding-left:16px;
+}
+
+.layout-main{
+  flex:1;
+  padding:24px;
+  background:#f5f7fa;
+}
+
+/* ========== 卡片 ========== */
+.card-wrap{
+  display:flex;
+  gap:20px;
+  margin:24px 0;
+  flex-wrap:wrap;
+}
+.card{
+  flex:1;
+  min-width:220px;
+  background:#fff;
+  padding:20px;
+  border-radius:10px;
+  box-shadow:0 2px 8px #00000015;
+}
+.card h3{
+  margin-bottom:8px;
+  font-size:16px;
+}
+
+/* ========== 表格通用 ========== */
+.table{
+  width:100%;
+  border-collapse:collapse;
+  background:#fff;
+  border-radius:8px;
+  overflow:hidden;
+}
+.table th,
+.table td{
+  border:1px solid #e5e7eb;
+  padding:10px 12px;
+  text-align:left;
+}
+.table th{
+  background:#f3f4f6;
+}
+
+/* ========== 按钮 ========== */
+.btn{
+  padding:6px 14px;
+  border-radius:4px;
+  border:none;
+  cursor:pointer;
+}
+.btn-primary{
+  background:#2b78e4;
+  color:#fff;
+}
+.btn-danger{
+  background:#dc2626;
+  color:#fff;
+}
+.btn-default{
+  background:#e5e7eb;
+  color:#333;
+}
+
+/* ========== 空数据提示（文字说明，不只靠颜色） ========== */
+.empty-tip{
+  padding:30px;
+  text-align:center;
+  color:#888;
+  margin:0;
+}
+
+/* ========== toast 提示 ========== */
+.toast{
+  position:fixed;
+  top:20px;
+  left:50%;
+  transform:translateX(-50%);
+  padding:10px 20px;
+  border-radius:6px;
+  color:#fff;
+  z-index:9999;
+  font-size:14px;
+}
+.toast-success{
+  background:#16a34a;
+}
+.toast-error{
+  background:#dc2626;
+}
+.toast-info{
+  background:#2b78e4;
+}
+
+/* ========== 窄屏适配 ========== */
+@media(max-width:768px){
+  .layout-wrap{
+    flex-direction:column;
+  }
+  .layout-sidebar{
+    width:100%;
+    display:flex;
+    flex-wrap:wrap;
+    padding-top:0;
+  }
+  .layout-sidebar a{
+    flex:1 1 45%;
+    padding:10px 12px;
+  }
+  .card-wrap{
+    flex-direction:column;
+  }
+}
