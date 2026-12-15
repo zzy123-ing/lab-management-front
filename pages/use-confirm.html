@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>使用后确认 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { listPendingUseConfirm, getBookingById, submitUseConfirm } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('use-confirm.html')
+
+    if (main) {
+      const id = new URLSearchParams(location.search).get('id') || ''
+
+      if (!id) {
+        const rows = listPendingUseConfirm()
+        main.innerHTML = `
+          <h2>使用后确认</h2>
+          <p class="page-desc">以下预约已结束使用，请逐项确认场地与设备情况后提交。</p>
+          ${rows.length ? `
+            <table class="table">
+              <caption>待确认预约（共 ${rows.length} 条）</caption>
+              <thead>
+                <tr>
+                  <th scope="col">预约号</th>
+                  <th scope="col">实验室</th>
+                  <th scope="col">日期</th>
+                  <th scope="col">时段</th>
+                  <th scope="col">状态</th>
+                  <th scope="col">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${rows.map(b => `
+                  <tr>
+                    <td>${b.id}</td>
+                    <td>${b.labName}</td>
+                    <td>${b.date}</td>
+                    <td>${b.start} - ${b.end}</td>
+                    <td><span class="tag tag-info">${b.status}</span></td>
+                    <td><a class="btn btn-primary" href="./use-confirm.html?id=${b.id}">去确认</a></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>` : '<p class="empty-tip">暂无待确认的预约</p>'}
+        `
+      } else {
+        const b = getBookingById(id)
+
+        if (!b) {
+          main.innerHTML = '<h2>使用后确认</h2><p class="empty-tip">没有找到该预约记录</p>'
+        } else if (b.status !== '待使用确认' && b.status !== '已通过') {
+          main.innerHTML = `
+            <h2>使用后确认</h2>
+            <p class="empty-tip">当前预约状态为「${b.status}」，不需要做用后确认</p>
+            <p style="text-align:center"><a class="btn btn-primary" href="./my-booking.html">返回我的预约</a></p>`
+        } else {
+          main.innerHTML = `
+            <h2>使用后确认 ${b.id}</h2>
+            <p class="page-desc">三项检查必须逐项选择；任意一项选「否」时必须填写异常说明，否则无法提交。</p>
+
+            <section class="detail-panel">
+              <dl class="kv">
+                <dt>实验室</dt><dd>${b.labName}</dd>
+                <dt>使用日期</dt><dd>${b.date}</dd>
+                <dt>时段</dt><dd>${b.start} - ${b.end}</dd>
+                <dt>用途</dt><dd>${b.purpose}</dd>
+              </dl>
+
+              <form id="confirmForm" novalidate>
+                <fieldset class="check-item">
+                  <p>1. 场地及桌椅是否复原到位？</p>
+                  <label><input type="radio" name="area" value="是"> 是</label>
+                  <label><input type="radio" name="area" value="否"> 否</label>
+                </fieldset>
+
+                <fieldset class="check-item">
+                  <p>2. 设备及配件是否归位完好？</p>
+                  <label><input type="radio" name="device" value="是"> 是</label>
+                  <label><input type="radio" name="device" value="否"> 否</label>
+                </fieldset>
+
+                <fieldset class="check-item">
+                  <p>3. 清洁及离场检查是否完成？</p>
+                  <label><input type="radio" name="clean" value="是"> 是</label>
+                  <label><input type="radio" name="clean" value="否"> 否</label>
+                </fieldset>
+
+                <div class="form-row" style="margin-top:16px">
+                  <label for="desc">异常说明（任一项为「否」时必填）</label>
+                  <textarea id="desc" placeholder="例如：投影仪无法开机，座椅缺 2 把"></textarea>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">提交确认结果</button>
+                  <a class="btn btn-default" href="./my-booking.html">返回我的预约</a>
+                </div>
+              </form>
+            </section>`
+
+          document.getElementById('confirmForm').addEventListener('submit', e => {
+            e.preventDefault()
+
+            const form = e.target
+            const answers = {
+              area: form.area.value,
+              device: form.device.value,
+              clean: form.clean.value
+            }
+            const desc = document.getElementById('desc').value.trim()
+
+            if (!answers.area || !answers.device || !answers.clean) {
+              return showError('请完成全部三项检查，漏选不能提交')
+            }
+            const hasNo = Object.values(answers).includes('否')
+            if (hasNo && !desc) {
+              return showError('存在异常项，必须填写异常说明')
+            }
+
+            const res = submitUseConfirm(b.id, answers, desc)
+            if (!res.ok) return showError(res.msg)
+
+            showSuccess(res.msg)
+            setTimeout(() => { location.href = './booking-detail.html?id=' + b.id }, 800)
+          })
+        }
+      }
+    }
+  </script>
+</body>
+</html>
