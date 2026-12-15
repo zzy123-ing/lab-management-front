@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>预约申请 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { getLabs, addBooking } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('booking-apply.html')
+
+    if (main) {
+      const labs = getLabs().filter(l => l.status === '开放')
+
+      // 从实验室列表点「预约」跳过来时，自动选中对应实验室
+      const params = new URLSearchParams(location.search)
+      const presetLab = params.get('labId') || ''
+
+      // 默认日期取今天
+      const today = new Date()
+      const p = n => String(n).padStart(2, '0')
+      const todayStr = `${today.getFullYear()}-${p(today.getMonth() + 1)}-${p(today.getDate())}`
+
+      main.innerHTML = `
+        <h2>预约申请</h2>
+        <p class="page-desc">带 <span class="req">*</span> 的为必填项，提交后由二级管理员审核。</p>
+
+        <form id="bookingForm" class="form-card" novalidate>
+          <div class="form-row">
+            <label for="lab">实验室 <span class="req">*</span></label>
+            <select id="lab">
+              <option value="">请选择实验室</option>
+              ${labs.map(l => `<option value="${l.id}"${l.id === presetLab ? ' selected' : ''}>${l.name}（${l.location}，${l.capacity}人）</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="form-row">
+            <label for="date">使用日期 <span class="req">*</span></label>
+            <input type="date" id="date" min="${todayStr}">
+          </div>
+
+          <div class="form-row">
+            <label for="start">开始时间 <span class="req">*</span></label>
+            <input type="time" id="start" value="08:00">
+          </div>
+
+          <div class="form-row">
+            <label for="end">结束时间 <span class="req">*</span></label>
+            <input type="time" id="end" value="10:00">
+          </div>
+
+          <div class="form-row">
+            <label for="purpose">用途说明 <span class="req">*</span></label>
+            <textarea id="purpose" placeholder="例如：Java 课程实训、毕业设计实验"></textarea>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary">提交预约</button>
+            <button type="reset" class="btn btn-default">重置</button>
+          </div>
+        </form>
+      `
+
+      const form = document.getElementById('bookingForm')
+      const lab = document.getElementById('lab')
+      const date = document.getElementById('date')
+      const start = document.getElementById('start')
+      const end = document.getElementById('end')
+      const purpose = document.getElementById('purpose')
+
+      form.addEventListener('submit', e => {
+        e.preventDefault()
+
+        if (!lab.value) return showError('请选择实验室')
+        if (!date.value) return showError('请选择使用日期')
+        if (date.value < todayStr) return showError('使用日期不能早于今天')
+        if (!start.value || !end.value) return showError('请填写开始和结束时间')
+        if (end.value <= start.value) return showError('结束时间必须晚于开始时间')
+        if (!purpose.value.trim()) return showError('请填写用途说明')
+
+        const res = addBooking({
+          labId: lab.value,
+          date: date.value,
+          start: start.value,
+          end: end.value,
+          purpose: purpose.value.trim()
+        })
+
+        if (!res.ok) return showError(res.msg)
+
+        showSuccess(res.msg)
+        setTimeout(() => { location.href = './my-booking.html' }, 800)
+      })
+    }
+  </script>
+</body>
+</html>
