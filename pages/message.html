@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>消息中心 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { listMessages, unreadCount, readMessage, readAllMessages } from '../js/mock.js'
+    import { showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('message.html')
+
+    if (main) {
+      main.innerHTML = `
+        <h2>消息中心</h2>
+        <p class="page-desc">未读消息共 <strong id="unread">0</strong> 条，点击消息标题可标记为已读。</p>
+
+        <div class="toolbar">
+          <button class="btn btn-default" type="button" id="readAllBtn">全部标为已读</button>
+        </div>
+
+        <div id="box"></div>
+      `
+
+      const unread = document.getElementById('unread')
+      const box = document.getElementById('box')
+
+      function render() {
+        const rows = listMessages()
+        unread.innerText = unreadCount()
+
+        if (!rows.length) {
+          box.innerHTML = '<p class="empty-tip">暂无消息</p>'
+          return
+        }
+
+        box.innerHTML = `
+          <div class="msg-list">
+            ${rows.map(m => `
+              <article class="msg-item${m.read ? '' : ' unread'}">
+                <h3 class="msg-title">
+                  ${m.read ? '' : '<span class="tag tag-warn">未读</span> '}
+                  <button type="button" class="link-btn" data-id="${m.id}">${m.title}</button>
+                </h3>
+                <p class="msg-body">${m.content}</p>
+                <p class="msg-time">${m.time}</p>
+              </article>`).join('')}
+          </div>`
+      }
+
+      box.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-id]')
+        if (!btn) return
+        readMessage(btn.dataset.id)
+        render()
+      })
+
+      document.getElementById('readAllBtn').addEventListener('click', () => {
+        readAllMessages()
+        showSuccess('已全部标为已读')
+        render()
+      })
+
+      render()
+    }
+  </script>
+</body>
+</html>
