@@ -5,80 +5,53 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>登录 - 实验室管理系统</title>
   <link rel="stylesheet" href="./css/main.css">
-  <style>
-    .login-box{
-      width:400px;
-      margin:80px auto 0;
-      background:#fff;
-      padding:32px;
-      border-radius:12px;
-    }
-    .login-box h2{
-      text-align:center;
-      margin-bottom:24px;
-    }
-    .form-item{
-      margin-bottom:16px;
-    }
-    .form-item label{
-      display:block;
-      margin-bottom:6px;
-      color:#333;
-    }
-    .form-item input{
-      width:100%;
-      padding:10px;
-      border:1px solid #ddd;
-      border-radius:6px;
-    }
-    #loginBtn{
-      width:100%;
-      padding:12px;
-      border:none;
-      background:#2b78e4;
-      color:#fff;
-      font-size:16px;
-      border-radius:6px;
-      cursor:pointer;
-    }
-    #loginBtn:hover{
-      background:#1c5fb8;
-    }
-    .back-link{
-      display:block;
-      text-align:center;
-      margin-top:16px;
-      color:#2b78e4;
-      text-decoration:none;
-    }
-  </style>
 </head>
 <body>
   <div class="login-box">
     <h2>系统登录</h2>
-    <div class="form-item">
-      <label>账号</label>
-      <input type="text" id="username" placeholder="请输入账号">
-    </div>
-    <div class="form-item">
-      <label>密码</label>
-      <input type="password" id="password" placeholder="请输入密码">
-    </div>
-    <button id="loginBtn">登录</button>
-    <a href="./index.html" class="back-link">返回首页</a>
+    <form id="loginForm">
+      <div class="form-item">
+        <label>账号</label>
+        <input type="text" id="username" placeholder="请输入账号">
+      </div>
+      <div class="form-item">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="请输入密码">
+      </div>
+      <button type="submit" class="btn-submit">登录</button>
+    </form>
   </div>
+
   <script type="module">
-    import {api} from './js/api.js'
-    const btn = document.getElementById('loginBtn')
-    btn.onclick = async ()=>{
-      const username = document.getElementById('username').value
-      const password = document.getElementById('password').value
-      const res = await api.login({username,password})
-      console.log('登录返回：',res)
-      alert('登录请求已发送，查看控制台返回')
-      // 登录成功后跳转工作台
-      // location.href="./dashboard.html"
-    }
+    import { showMessage } from './js/ui.js';
+    import { setToken, setRole } from './js/auth.js';
+
+    const form = document.getElementById('loginForm');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value.trim();
+
+      if (!username || !password) {
+        showMessage('账号和密码不能为空', 'error');
+        return;
+      }
+
+      // 模拟登录接口
+      if (username === 'admin' && password === '123456') {
+        setToken('mock-token-001');
+        setRole('admin');
+        showMessage('登录成功', 'success');
+        location.href = 'dashboard.html';
+      } else if (username === 'user' && password === '123456') {
+        setToken('mock-token-002');
+        setRole('user');
+        showMessage('登录成功', 'success');
+        location.href = 'dashboard.html';
+      } else {
+        showMessage('账号或密码错误', 'error');
+      }
+    })
   </script>
 </body>
 </html>
