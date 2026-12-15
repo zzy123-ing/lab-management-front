@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>实验室档案维护 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { getLabs, getLabById, addLab, updateLabInfo, setLabStatus, listLabPlans, addLabPlan, removeLabPlan } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('lab-manage.html')
+
+    if (main) {
+      main.innerHTML = `
+        <h2>实验室档案维护</h2>
+        <p class="page-desc">支持补充档案信息、配置开放时段，并登记教学占用、计划维护、临时关闭。</p>
+
+        <h3 class="section-title">新增实验室档案</h3>
+        <form id="addForm" class="form-inline" novalidate>
+          <div class="field">
+            <label for="name">名称</label>
+            <input type="text" id="name" placeholder="例如：物联网实验室">
+          </div>
+          <div class="field">
+            <label for="type">属性</label>
+            <select id="type">
+              <option>教学实验室</option>
+              <option>科研实验室</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="location">位置</label>
+            <input type="text" id="location" placeholder="例如：实训楼 C501">
+          </div>
+          <div class="field">
+            <label for="capacity">人数</label>
+            <input type="number" id="capacity" min="1" placeholder="50">
+          </div>
+          <button class="btn btn-primary" type="submit">新增档案</button>
+        </form>
+
+        <h3 class="section-title">档案列表</h3>
+        <div id="box"></div>
+        <div id="detail"></div>
+
+        <h3 class="section-title">开放时段 / 占用 / 维护 / 关闭登记</h3>
+        <form id="planForm" class="form-inline" novalidate>
+          <div class="field">
+            <label for="planLab">实验室</label>
+            <select id="planLab">
+              ${getLabs().map(l => `<option value="${l.id}">${l.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="planType">类型</label>
+            <select id="planType">
+              <option>教学占用</option>
+              <option>计划维护</option>
+              <option>临时关闭</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="planDay">星期</label>
+            <select id="planDay">
+              <option>周一</option><option>周二</option><option>周三</option>
+              <option>周四</option><option>周五</option><option>周六</option><option>周日</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="planStart">开始</label>
+            <input type="time" id="planStart" value="08:00">
+          </div>
+          <div class="field">
+            <label for="planEnd">结束</label>
+            <input type="time" id="planEnd" value="10:00">
+          </div>
+          <div class="field">
+            <label for="planNote">说明</label>
+            <input type="text" id="planNote" placeholder="例如：课程或检修说明">
+          </div>
+          <button class="btn btn-primary" type="submit">登记</button>
+        </form>
+
+        <div id="planBox"></div>
+      `
+
+      const box = document.getElementById('box')
+      const detail = document.getElementById('detail')
+      const planBox = document.getElementById('planBox')
+
+      function renderTable() {
+        const rows = getLabs()
+        if (!rows.length) {
+          box.innerHTML = '<p class="empty-tip">暂无实验室档案</p>'
+          return
+        }
+        box.innerHTML = `
+          <table class="table">
+            <caption>实验室档案（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">编号</th>
+                <th scope="col">名称</th>
+                <th scope="col">属性</th>
+                <th scope="col">位置</th>
+                <th scope="col">容量</th>
+                <th scope="col">开放时段</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td>${r.id}</td>
+                  <td>${r.name}</td>
+                  <td>${r.type || '教学实验室'}</td>
+                  <td>${r.location}</td>
+                  <td>${r.capacity} 人</td>
+                  <td>${r.openHours || '待配置'}</td>
+                  <td><span class="tag ${r.status === '开放' ? 'tag-ok' : 'tag-warn'}">${r.status}</span></td>
+                  <td>
+                    <button class="btn btn-primary" type="button" data-edit="${r.id}">补充档案</button>
+                    <button class="btn btn-default" type="button" data-id="${r.id}" data-status="${r.status === '开放' ? '维护中' : '开放'}">
+                      ${r.status === '开放' ? '设为维护中' : '恢复开放'}
+                    </button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderDetail(id) {
+        const lab = getLabById(id)
+        if (!lab) return
+        detail.innerHTML = `
+          <section class="detail-panel">
+            <h3>补充档案信息 ${lab.id} · ${lab.name}</h3>
+            <div class="form-row">
+              <label for="dPurpose">用途说明</label>
+              <input type="text" id="dPurpose" value="${lab.purpose || ''}">
+            </div>
+            <div class="form-row">
+              <label for="dOpen">开放时段</label>
+              <input type="text" id="dOpen" value="${lab.openHours || ''}" placeholder="例如：周一至周五 08:00-20:00">
+            </div>
+            <div class="form-row">
+              <label for="dCapacity">容纳人数</label>
+              <input type="number" id="dCapacity" value="${lab.capacity}">
+            </div>
+            <div class="form-row">
+              <label for="dDevices">主要设备</label>
+              <input type="text" id="dDevices" value="${lab.devices || ''}">
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="button" id="saveBtn">保存档案</button>
+            </div>
+          </section>`
+        detail.querySelector('#saveBtn').addEventListener('click', () => {
+          const res = updateLabInfo(lab.id, {
+            purpose: document.getElementById('dPurpose').value.trim(),
+            openHours: document.getElementById('dOpen').value.trim(),
+            capacity: document.getElementById('dCapacity').value,
+            devices: document.getElementById('dDevices').value.trim()
+          })
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+          renderPlanTable()
+        })
+      }
+
+      function renderPlanTable() {
+        const rows = listLabPlans()
+        if (!rows.length) {
+          planBox.innerHTML = '<p class="empty-tip">暂无时段登记</p>'
+          return
+        }
+        planBox.innerHTML = `
+          <table class="table">
+            <caption>时段登记（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">编号</th>
+                <th scope="col">实验室</th>
+                <th scope="col">类型</th>
+                <th scope="col">星期</th>
+                <th scope="col">时间</th>
+                <th scope="col">说明</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(p => {
+                const lab = getLabById(p.labId)
+                return `<tr>
+                  <td>${p.id}</td>
+                  <td>${lab ? lab.name : p.labId}</td>
+                  <td><span class="tag ${p.type === '教学占用' ? 'tag-info' : p.type === '计划维护' ? 'tag-warn' : 'tag-danger'}">${p.type}</span></td>
+                  <td>${p.weekday}</td>
+                  <td>${p.start} - ${p.end}</td>
+                  <td>${p.note}</td>
+                  <td><button class="btn btn-danger" type="button" data-del="${p.id}">删除</button></td>
+                </tr>`
+              }).join('')}
+            </tbody>
+          </table>`
+      }
+
+      document.getElementById('addForm').addEventListener('submit', e => {
+        e.preventDefault()
+        const name = document.getElementById('name').value.trim()
+        const location = document.getElementById('location').value.trim()
+        const capacity = document.getElementById('capacity').value.trim()
+        if (!name) return showError('请填写实验室名称')
+        if (!location) return showError('请填写位置')
+        if (!capacity || Number(capacity) <= 0) return showError('请填写合理的人数')
+
+        const res = addLab({ name, location, capacity, type: document.getElementById('type').value })
+        showSuccess(res.msg)
+        e.target.reset()
+        renderTable()
+      })
+
+      box.addEventListener('click', e => {
+        const editBtn = e.target.closest('button[data-edit]')
+        if (editBtn) {
+          renderDetail(editBtn.dataset.edit)
+          return
+        }
+        const statusBtn = e.target.closest('button[data-status]')
+        if (statusBtn) {
+          const res = setLabStatus(statusBtn.dataset.id, statusBtn.dataset.status)
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+        }
+      })
+
+      document.getElementById('planForm').addEventListener('submit', e => {
+        e.preventDefault()
+        const res = addLabPlan({
+          labId: document.getElementById('planLab').value,
+          type: document.getElementById('planType').value,
+          weekday: document.getElementById('planDay').value,
+          start: document.getElementById('planStart').value,
+          end: document.getElementById('planEnd').value,
+          note: document.getElementById('planNote').value.trim()
+        })
+        res.ok ? showSuccess(res.msg) : showError(res.msg)
+        renderPlanTable()
+      })
+
+      planBox.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-del]')
+        if (!btn) return
+        if (!confirm('确认删除该时段登记？')) return
+        const res = removeLabPlan(btn.dataset.del)
+        res.ok ? showSuccess(res.msg) : showError(res.msg)
+        renderPlanTable()
+      })
+
+      renderTable()
+      renderPlanTable()
+    }
+  </script>
+</body>
+</html>
