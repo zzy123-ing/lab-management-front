@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>异常待办 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { listExceptions, handleException, getBookingById } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('exception-todo.html')
+
+    if (main) {
+      main.innerHTML = `
+        <h2>异常待办</h2>
+        <p class="page-desc">待处理异常排在最前；提交处置结果后自动结案，并同步预约状态为已结束。</p>
+        <div id="box"></div>
+        <div id="detail"></div>
+      `
+
+      const box = document.getElementById('box')
+      const detail = document.getElementById('detail')
+      const TAG = { '待处理': 'tag-warn', '已结案': 'tag-ok' }
+
+      function renderTable() {
+        const rows = listExceptions()
+        if (!rows.length) {
+          box.innerHTML = '<p class="empty-tip">暂无异常记录</p>'
+          return
+        }
+        box.innerHTML = `
+          <table class="table">
+            <caption>异常记录（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">异常号</th>
+                <th scope="col">实验室</th>
+                <th scope="col">关联预约</th>
+                <th scope="col">异常说明</th>
+                <th scope="col">上报人</th>
+                <th scope="col">上报时间</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(x => `
+                <tr>
+                  <td>${x.id}</td>
+                  <td>${x.labName}</td>
+                  <td>${x.bookingId}</td>
+                  <td>${x.desc}</td>
+                  <td>${x.reporter}</td>
+                  <td>${x.time}</td>
+                  <td><span class="tag ${TAG[x.status] || 'tag-info'}">${x.status}</span></td>
+                  <td><button class="btn btn-primary" type="button" data-view="${x.id}">
+                    ${x.status === '待处理' ? '处理' : '查看'}
+                  </button></td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderDetail(id) {
+        const ex = listExceptions().find(x => x.id === id)
+        if (!ex) return
+        const booking = getBookingById(ex.bookingId)
+
+        detail.innerHTML = `
+          <section class="detail-panel">
+            <h3>异常详情 ${ex.id}</h3>
+            <dl class="kv">
+              <dt>实验室</dt><dd>${ex.labName}</dd>
+              <dt>关联预约</dt><dd>${ex.bookingId}${booking ? `（${booking.date} ${booking.start}-${booking.end}）` : ''}</dd>
+              <dt>异常说明</dt><dd>${ex.desc}</dd>
+              <dt>上报人</dt><dd>${ex.reporter}</dd>
+              <dt>上报时间</dt><dd>${ex.time}</dd>
+              <dt>处理状态</dt><dd><span class="tag ${TAG[ex.status] || 'tag-info'}">${ex.status}</span></dd>
+              <dt>处理人</dt><dd>${ex.handler || '—'}</dd>
+              <dt>处置结果</dt><dd>${ex.handleResult || '—'}</dd>
+              <dt>结案时间</dt><dd>${ex.handleTime || '—'}</dd>
+            </dl>
+
+            ${ex.status === '待处理' ? `
+              <div class="form-row">
+                <label for="result">处置结果（必填）</label>
+                <textarea id="result" placeholder="例如：已更换投影仪，补配座椅 2 把，实验室恢复正常开放"></textarea>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="button" id="doneBtn">提交结案</button>
+              </div>` : '<p class="text-muted">该异常已结案，无需再次处理。</p>'}
+          </section>`
+      }
+
+      box.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-view]')
+        if (!btn) return
+        renderDetail(btn.dataset.view)
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
+      })
+
+      detail.addEventListener('click', e => {
+        if (e.target.id !== 'doneBtn') return
+        const id = detail.querySelector('h3').innerText.replace('异常详情 ', '').trim()
+        const result = document.getElementById('result').value.trim()
+        if (!result) return showError('请填写处置结果')
+
+        const res = handleException(id, result, '王管理员')
+        res.ok ? showSuccess(res.msg) : showError(res.msg)
+        renderTable()
+        renderDetail(id)
+      })
+
+      renderTable()
+    }
+  </script>
+</body>
+</html>
