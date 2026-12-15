@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>设备列表 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { listEquipments, borrowEquipment } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('equipment-list.html')
+
+    if (main) {
+      main.innerHTML = `
+        <h2>设备列表</h2>
+        <p class="page-desc">可借数量为 0 的设备暂不可借用，借用后请按约定时间归还。</p>
+
+        <div class="toolbar">
+          <div class="field">
+            <label for="kw">关键字</label>
+            <input id="kw" type="search" placeholder="设备名称 / 所属实验室">
+          </div>
+          <button class="btn btn-primary" type="button" id="searchBtn">查询</button>
+        </div>
+
+        <div id="box"></div>
+      `
+
+      const kw = document.getElementById('kw')
+      const box = document.getElementById('box')
+
+      function render() {
+        const rows = listEquipments(kw.value)
+
+        if (!rows.length) {
+          box.innerHTML = '<p class="empty-tip">没有找到符合条件的设备</p>'
+          return
+        }
+
+        box.innerHTML = `
+          <table class="table">
+            <caption>设备清单（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">编号</th>
+                <th scope="col">设备名称</th>
+                <th scope="col">所属实验室</th>
+                <th scope="col">总数</th>
+                <th scope="col">可借数量</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(e => `
+                <tr>
+                  <td>${e.id}</td>
+                  <td>${e.name}</td>
+                  <td>${e.labName}</td>
+                  <td>${e.total}</td>
+                  <td>${e.available}</td>
+                  <td>
+                    ${e.available > 0
+                      ? `<button class="btn btn-primary" type="button" data-id="${e.id}">借用</button>`
+                      : '<span class="text-muted">暂无库存</span>'}
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`
+      }
+
+      document.getElementById('searchBtn').addEventListener('click', render)
+      kw.addEventListener('keydown', e => { if (e.key === 'Enter') render() })
+
+      box.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-id]')
+        if (!btn) return
+        if (!confirm('确定借用该设备吗？')) return
+
+        const res = borrowEquipment(btn.dataset.id)
+        if (res.ok) {
+          showSuccess(res.msg)
+          render()
+        } else {
+          showError(res.msg)
+        }
+      })
+
+      render()
+    }
+  </script>
+</body>
+</html>
