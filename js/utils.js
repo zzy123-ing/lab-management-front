@@ -1,13 +1,10 @@
 // 通用工具：时间格式化 + 中英文国际化
 export function formatDate(timestamp) {
   const d = new Date(timestamp);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
-// 语言：zh / en，默认中文
 export function getLang() {
   return localStorage.getItem("lab_lang") || "zh";
 }
@@ -31,8 +28,10 @@ export const i18n = {
     approvalEquipment: "设备借用审批",
     labManage: "实验室档案维护",
     bookingAudit: "预约审核",
+    exceptionTodo: "异常待办",
     equipmentStock: "设备库存管理",
     userManage: "账号角色管理",
+    useConfirm: "使用后确认",
     welcome: "欢迎进入系统"
   },
   en: {
@@ -49,13 +48,14 @@ export const i18n = {
     approvalEquipment: "Equipment Approval",
     labManage: "Lab Manage",
     bookingAudit: "Booking Audit",
+    exceptionTodo: "Exception Todo",
     equipmentStock: "Equipment Stock",
     userManage: "User Role Manage",
+    useConfirm: "Use Confirmation",
     welcome: "Welcome"
   }
 };
 
-// 根据key取当前语言文本
 export function t(key) {
   const lang = getLang();
   return (i18n[lang] && i18n[lang][key]) || key;
