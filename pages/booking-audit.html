@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>预约审核 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { listBookingsForAudit, getBookingById, auditBooking } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('booking-audit.html')
+
+    if (main) {
+      main.innerHTML = `
+        <h2>预约审核</h2>
+        <p class="page-desc">待审核申请排在前面；驳回必须填写原因，审核结果会同步到教师的预约详情。</p>
+        <div id="box"></div>
+        <div id="detail"></div>
+      `
+
+      const box = document.getElementById('box')
+      const detail = document.getElementById('detail')
+      const TAG = {
+        '待审核': 'tag-warn',
+        '已通过': 'tag-ok',
+        '已驳回': 'tag-danger',
+        '已撤回': 'tag-info',
+        '已取消': 'tag-info',
+        '已失效': 'tag-danger',
+        '待使用确认': 'tag-info',
+        '待异常处理': 'tag-danger',
+        '已结束': 'tag-ok'
+      }
+
+      function renderTable() {
+        const rows = listBookingsForAudit()
+        if (!rows.length) {
+          box.innerHTML = '<p class="empty-tip">暂无预约记录</p>'
+          return
+        }
+        box.innerHTML = `
+          <table class="table">
+            <caption>预约记录（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">预约号</th>
+                <th scope="col">实验室</th>
+                <th scope="col">日期</th>
+                <th scope="col">时段</th>
+                <th scope="col">用途</th>
+                <th scope="col">申请人</th>
+                <th scope="col">提交时间</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(r => `
+                <tr>
+                  <td>${r.id}</td>
+                  <td>${r.labName}</td>
+                  <td>${r.date}</td>
+                  <td>${r.start} - ${r.end}</td>
+                  <td>${r.purpose}</td>
+                  <td>${r.applicant || '张老师'}</td>
+                  <td>${r.createdAt}</td>
+                  <td><span class="tag ${TAG[r.status] || 'tag-info'}">${r.status}</span></td>
+                  <td>
+                    <button class="btn btn-primary" type="button" data-view="${r.id}">
+                      ${r.status === '待审核' ? '审核' : '查看'}
+                    </button>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderDetail(id) {
+        const b = getBookingById(id)
+        if (!b) {
+          detail.innerHTML = ''
+          return
+        }
+        detail.innerHTML = `
+          <section class="detail-panel">
+            <h3>预约详情 ${b.id}</h3>
+            <dl class="kv">
+              <dt>实验室</dt><dd>${b.labName}</dd>
+              <dt>使用日期</dt><dd>${b.date}</dd>
+              <dt>时段</dt><dd>${b.start} - ${b.end}</dd>
+              <dt>用途类别</dt><dd>${b.purposeType || '教学使用'}</dd>
+              <dt>用途说明</dt><dd>${b.purpose}</dd>
+              <dt>参与人数</dt><dd>${b.participants || '—'}</dd>
+              <dt>班级信息</dt><dd>${b.className || '—'}</dd>
+              <dt>联系人</dt><dd>${b.contact || '—'}</dd>
+              <dt>申请人</dt><dd>${b.applicant || '张老师'}</dd>
+              <dt>当前状态</dt><dd><span class="tag ${TAG[b.status] || 'tag-info'}">${b.status}</span></dd>
+              <dt>驳回原因</dt><dd>${b.rejectReason || '—'}</dd>
+            </dl>
+
+            <h3>状态时间线</h3>
+            <ul class="timeline">
+              ${(b.timeline || []).map(t => `
+                <li>
+                  <span class="tl-status">${t.status}</span>
+                  <span class="tl-time">${t.time}</span>
+                  <p class="tl-note">${t.note}</p>
+                </li>`).join('')}
+            </ul>
+
+            ${b.status === '待审核' ? `
+              <div class="form-row" style="margin-top:16px">
+                <label for="reason">驳回原因（驳回时必填）</label>
+                <textarea id="reason" placeholder="例如：该时段实验室已安排教学占用"></textarea>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="button" id="passBtn">通过</button>
+                <button class="btn btn-danger" type="button" id="rejectBtn">驳回</button>
+              </div>` : '<p class="text-muted">该预约已处理，如需查看完整时间线可进入预约详情页。</p>'}
+          </section>`
+      }
+
+      box.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-view]')
+        if (!btn) return
+        renderDetail(btn.dataset.view)
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
+      })
+
+      detail.addEventListener('click', e => {
+        const id = detail.querySelector('h3').innerText.replace('预约详情 ', '').trim()
+
+        if (e.target.id === 'passBtn') {
+          if (!confirm('确认通过该预约？')) return
+          const res = auditBooking(id, true, '')
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+          renderDetail(id)
+        }
+        if (e.target.id === 'rejectBtn') {
+          const reason = document.getElementById('reason').value.trim()
+          if (!reason) return showError('驳回必须填写原因')
+          if (!confirm('确认驳回该预约？')) return
+          const res = auditBooking(id, false, reason)
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+          renderDetail(id)
+        }
+      })
+
+      renderTable()
+    }
+  </script>
+</body>
+</html>
