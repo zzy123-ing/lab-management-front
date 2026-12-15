@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>预约详情 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { getBookingById, withdrawBooking, cancelBooking } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('my-booking.html')
+
+    if (main) {
+      const id = new URLSearchParams(location.search).get('id') || ''
+      const TAG = {
+        '待审核': 'tag-warn',
+        '已通过': 'tag-ok',
+        '已驳回': 'tag-danger',
+        '已撤回': 'tag-info',
+        '已取消': 'tag-info',
+        '已失效': 'tag-danger',
+        '待使用确认': 'tag-info',
+        '待异常处理': 'tag-danger',
+        '已结束': 'tag-ok'
+      }
+
+      function render() {
+        const b = getBookingById(id)
+
+        if (!b) {
+          main.innerHTML = `
+            <h2>预约详情</h2>
+            <p class="empty-tip">没有找到该预约记录，请从「我的预约」列表进入</p>
+            <p style="text-align:center"><a class="btn btn-primary" href="./my-booking.html">返回我的预约</a></p>`
+          return
+        }
+
+        let actions = ''
+        if (b.status === '待审核') {
+          actions = `<button class="btn btn-default" type="button" id="withdrawBtn">撤回申请</button>`
+        } else if (b.status === '已通过') {
+          actions = `<button class="btn btn-danger" type="button" id="cancelBtn">取消预约</button>`
+        } else if (b.status === '待使用确认') {
+          actions = `<a class="btn btn-primary" href="./use-confirm.html?id=${b.id}">去完成用后确认</a>`
+        } else if (b.status === '待异常处理') {
+          actions = `<span class="text-muted">异常已转管理员待办，等待处置结果</span>`
+        } else {
+          actions = '<span class="text-muted">当前状态无可执行操作</span>'
+        }
+
+        main.innerHTML = `
+          <h2>预约详情 ${b.id}</h2>
+          <p class="page-desc">状态时间线按操作顺序记录，状态值以服务端返回为准。</p>
+
+          <section class="detail-panel">
+            <dl class="kv">
+              <dt>实验室</dt><dd>${b.labName}</dd>
+              <dt>使用日期</dt><dd>${b.date}</dd>
+              <dt>时段</dt><dd>${b.start} - ${b.end}</dd>
+              <dt>用途类别</dt><dd>${b.purposeType || '教学使用'}</dd>
+              <dt>用途说明</dt><dd>${b.purpose}</dd>
+              <dt>参与人数</dt><dd>${b.participants || '—'}</dd>
+              <dt>班级信息</dt><dd>${b.className || '—'}</dd>
+              <dt>联系人</dt><dd>${b.contact || '—'}</dd>
+              <dt>申请人</dt><dd>${b.applicant || '张老师'}</dd>
+              <dt>当前状态</dt><dd><span class="tag ${TAG[b.status] || 'tag-info'}">${b.status}</span></dd>
+              <dt>驳回原因</dt><dd>${b.rejectReason || '—'}</dd>
+            </dl>
+
+            <h3>状态时间线</h3>
+            <ul class="timeline">
+              ${(b.timeline || []).map(t => `
+                <li>
+                  <span class="tl-status">${t.status}</span>
+                  <span class="tl-time">${t.time}</span>
+                  <p class="tl-note">${t.note}</p>
+                </li>`).join('')}
+            </ul>
+
+            ${b.useConfirm ? `
+              <h3>用后确认记录</h3>
+              <dl class="kv">
+                <dt>场地及桌椅</dt><dd>${b.useConfirm.area}</dd>
+                <dt>设备及配件</dt><dd>${b.useConfirm.device}</dd>
+                <dt>清洁及离场</dt><dd>${b.useConfirm.clean}</dd>
+                <dt>异常说明</dt><dd>${b.useConfirm.abnormalDesc || '无'}</dd>
+                <dt>提交时间</dt><dd>${b.useConfirm.time}</dd>
+              </dl>` : ''}
+
+            <div class="form-actions" style="margin-top:16px">
+              ${actions}
+              <a class="btn btn-default" href="./my-booking.html">返回我的预约</a>
+            </div>
+          </section>`
+
+        const withdrawBtn = document.getElementById('withdrawBtn')
+        if (withdrawBtn) {
+          withdrawBtn.addEventListener('click', () => {
+            if (!confirm('确认撤回该预约申请？')) return
+            const res = withdrawBooking(b.id)
+            res.ok ? showSuccess(res.msg) : showError(res.msg)
+            render()
+          })
+        }
+
+        const cancelBtn = document.getElementById('cancelBtn')
+        if (cancelBtn) {
+          cancelBtn.addEventListener('click', () => {
+            if (!confirm('确认取消该预约？')) return
+            const res = cancelBooking(b.id)
+            res.ok ? showSuccess(res.msg) : showError(res.msg)
+            render()
+          })
+        }
+      }
+
+      render()
+    }
+  </script>
+</body>
+</html>
