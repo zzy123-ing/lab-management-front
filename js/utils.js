@@ -30,6 +30,7 @@ export const i18n = {
     bookingAudit: "预约审核",
     exceptionTodo: "异常待办",
     equipmentStock: "设备库存管理",
+    borrowHandover: "设备交付与归还",
     userManage: "账号角色管理",
     useConfirm: "使用后确认",
     welcome: "欢迎进入系统"
@@ -50,6 +51,7 @@ export const i18n = {
     bookingAudit: "Booking Audit",
     exceptionTodo: "Exception Todo",
     equipmentStock: "Equipment Stock",
+    borrowHandover: "Borrow Handover",
     userManage: "User Role Manage",
     useConfirm: "Use Confirmation",
     welcome: "Welcome"
