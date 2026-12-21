@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>设备库存管理 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { getLabs, listEquipments, getEquipState, addEquipment, addEquipmentStock, setEquipmentCondition, CONDITION_LIST } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('equipment-stock.html')
+
+    if (main) {
+      const labs = getLabs()
+
+      main.innerHTML = `
+        <h2>设备库存管理</h2>
+        <p class="page-desc">设备状况改为损坏、维修中、停用时，可借数量自动归零，教师端不会显示为可借。</p>
+
+        <h3 class="section-title">新增设备</h3>
+        <form id="addForm" class="form-inline" novalidate>
+          <div class="field">
+            <label for="assetNo">资产标识</label>
+            <input type="text" id="assetNo" placeholder="例如：SB-2024-007">
+          </div>
+          <div class="field">
+            <label for="name">设备名称</label>
+            <input type="text" id="name" placeholder="例如：万用表">
+          </div>
+          <div class="field">
+            <label for="lab">所属实验室</label>
+            <select id="lab">
+              ${labs.map(l => `<option value="${l.name}">${l.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="location">存放位置</label>
+            <input type="text" id="location" placeholder="例如：B106-柜2">
+          </div>
+          <div class="field">
+            <label for="total">入库数量</label>
+            <input type="number" id="total" min="1" placeholder="10">
+          </div>
+          <div class="field">
+            <label for="condition">设备状况</label>
+            <select id="condition">
+              ${CONDITION_LIST.map(c => `<option value="${c}">${c}</option>`).join('')}
+            </select>
+          </div>
+          <button class="btn btn-primary" type="submit">登记入库</button>
+        </form>
+
+        <h3 class="section-title">库存清单</h3>
+        <div class="toolbar">
+          <div class="field">
+            <label for="kw">关键字</label>
+            <input id="kw" type="search" placeholder="名称 / 资产标识 / 位置">
+          </div>
+          <button class="btn btn-primary" type="button" id="searchBtn">查询</button>
+        </div>
+        <div id="box"></div>
+      `
+
+      const box = document.getElementById('box')
+      const kw = document.getElementById('kw')
+
+      function tagOf(state) {
+        if (state === '可借') return 'tag-ok'
+        if (state === '不可借') return 'tag-info'
+        if (state === '维修中') return 'tag-warn'
+        return 'tag-danger'
+      }
+
+      function render() {
+        const rows = listEquipments(kw.value)
+
+        if (!rows.length) {
+          box.innerHTML = '<p class="empty-tip">没有找到符合条件的设备</p>'
+          return
+        }
+
+        box.innerHTML = `
+          <table class="table">
+            <caption>库存清单（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">资产标识</th>
+                <th scope="col">设备名称</th>
+                <th scope="col">所属实验室</th>
+                <th scope="col">位置</th>
+                <th scope="col">总数</th>
+                <th scope="col">可借</th>
+                <th scope="col">可借状态</th>
+                <th scope="col">设备状况</th>
+                <th scope="col">补充数量</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(e => {
+                const state = getEquipState(e)
+                return `<tr>
+                  <td>${e.assetNo}</td>
+                  <td>${e.name}</td>
+                  <td>${e.labName}</td>
+                  <td>${e.location}</td>
+                  <td>${e.total}</td>
+                  <td>${e.available}</td>
+                  <td><span class="tag ${tagOf(state)}">${state}</span></td>
+                  <td>
+                    <select data-cond="${e.id}" aria-label="修改设备状况">
+                      ${CONDITION_LIST.map(c => `<option value="${c}"${c === e.condition ? ' selected' : ''}>${c}</option>`).join('')}
+                    </select>
+                  </td>
+                  <td><input type="number" min="1" value="1" data-count="${e.id}" aria-label="补充数量"></td>
+                  <td>
+                    <button class="btn btn-primary" type="button" data-save="${e.id}">补充入库</button>
+                    <button class="btn btn-default" type="button" data-setcond="${e.id}">保存状况</button>
+                  </td>
+                </tr>`
+              }).join('')}
+            </tbody>
+          </table>`
+      }
+
+      document.getElementById('addForm').addEventListener('submit', ev => {
+        ev.preventDefault()
+
+        const assetNo = document.getElementById('assetNo').value.trim()
+        const name = document.getElementById('name').value.trim()
+        const location = document.getElementById('location').value.trim()
+        const total = document.getElementById('total').value.trim()
+
+        if (!assetNo) return showError('请填写资产标识')
+        if (!name) return showError('请填写设备名称')
+        if (!total || Number(total) <= 0) return showError('请填写合理的入库数量')
+
+        const res = addEquipment({
+          assetNo, name, location, total,
+          labName: document.getElementById('lab').value,
+          condition: document.getElementById('condition').value
+        })
+        res.ok ? showSuccess(res.msg) : showError(res.msg)
+        if (res.ok) {
+          ev.target.reset()
+          render()
+        }
+      })
+
+      box.addEventListener('click', ev => {
+        const saveBtn = ev.target.closest('button[data-save]')
+        if (saveBtn) {
+          const id = saveBtn.dataset.save
+          const input = box.querySelector(`input[data-count="${id}"]`)
+          const res = addEquipmentStock(id, input ? input.value : 1)
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          render()
+          return
+        }
+
+        const condBtn = ev.target.closest('button[data-setcond]')
+        if (condBtn) {
+          const id = condBtn.dataset.setcond
+          const sel = box.querySelector(`select[data-cond="${id}"]`)
+          if (!sel) return
+          if (!confirm('确认修改该设备状况？非「正常」时会自动把可借数量清零。')) return
+          const res = setEquipmentCondition(id, sel.value)
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          render()
+        }
+      })
+
+      document.getElementById('searchBtn').addEventListener('click', render)
+      kw.addEventListener('keydown', ev => { if (ev.key === 'Enter') render() })
+
+      render()
+    }
+  </script>
+</body>
+</html>
