@@ -12,47 +12,66 @@
 
   <script type="module">
     import { mountLayout } from '../js/layout.js'
-    import { listMessages, unreadCount, readMessage, readAllMessages } from '../js/mock.js'
-    import { showSuccess } from '../js/ui.js'
+    import { getRole } from '../js/auth.js'
+    import { listMessagesByRole, unreadCountByRole, readMessage, readAllMessagesByRole, MESSAGE_TYPES } from '../js/mock.js'
+    import { showLoading, hideLoading, showSuccess, emptyHtml } from '../js/ui.js'
 
     const main = mountLayout('message.html')
 
     if (main) {
+      const role = getRole() || 'teacher'
+
       main.innerHTML = `
         <h2>消息中心</h2>
-        <p class="page-desc">未读消息共 <strong id="unread">0</strong> 条，点击消息标题可标记为已读。</p>
+        <p class="page-desc">只展示当前登录角色可访问的消息；未读消息共 <strong id="unread">0</strong> 条。</p>
 
         <div class="toolbar">
+          <div class="field">
+            <label for="typeSel">消息类型</label>
+            <select id="typeSel">
+              <option value="">全部类型</option>
+              ${MESSAGE_TYPES.map(t => `<option value="${t}">${t}</option>`).join('')}
+            </select>
+          </div>
+          <button class="btn btn-default" type="button" id="refreshBtn">刷新</button>
           <button class="btn btn-default" type="button" id="readAllBtn">全部标为已读</button>
         </div>
 
         <div id="box"></div>
       `
 
-      const unread = document.getElementById('unread')
       const box = document.getElementById('box')
+      const typeSel = document.getElementById('typeSel')
+      const unread = document.getElementById('unread')
 
       function render() {
-        const rows = listMessages()
-        unread.innerText = unreadCount()
+        // 模拟异步加载，演示加载中状态
+        showLoading('消息加载中…')
+        setTimeout(() => {
+          const rows = listMessagesByRole(role, typeSel.value)
+          unread.innerText = unreadCountByRole(role)
 
-        if (!rows.length) {
-          box.innerHTML = '<p class="empty-tip">暂无消息</p>'
-          return
-        }
+          if (!rows.length) {
+            box.innerHTML = emptyHtml('暂无消息')
+            hideLoading()
+            return
+          }
 
-        box.innerHTML = `
-          <div class="msg-list">
-            ${rows.map(m => `
-              <article class="msg-item${m.read ? '' : ' unread'}">
-                <h3 class="msg-title">
-                  ${m.read ? '' : '<span class="tag tag-warn">未读</span> '}
-                  <button type="button" class="link-btn" data-id="${m.id}">${m.title}</button>
-                </h3>
-                <p class="msg-body">${m.content}</p>
-                <p class="msg-time">${m.time}</p>
-              </article>`).join('')}
-          </div>`
+          box.innerHTML = `
+            <div class="msg-list">
+              ${rows.map(m => `
+                <article class="msg-item${m.read ? '' : ' unread'}">
+                  <h3 class="msg-title">
+                    ${m.read ? '' : '<span class="tag tag-warn">未读</span> '}
+                    <span class="tag tag-info">${m.type || '系统通知'}</span>
+                    <button type="button" class="link-btn" data-id="${m.id}">${m.title}</button>
+                  </h3>
+                  <p class="msg-body">${m.content}</p>
+                  <p class="msg-time">${m.time}</p>
+                </article>`).join('')}
+            </div>`
+          hideLoading()
+        }, 300)
       }
 
       box.addEventListener('click', e => {
@@ -63,10 +82,13 @@
       })
 
       document.getElementById('readAllBtn').addEventListener('click', () => {
-        readAllMessages()
+        readAllMessagesByRole(role)
         showSuccess('已全部标为已读')
         render()
       })
+
+      document.getElementById('refreshBtn').addEventListener('click', render)
+      typeSel.addEventListener('change', render)
 
       render()
     }
