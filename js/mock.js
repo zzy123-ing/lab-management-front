@@ -1,4 +1,4 @@
-// js/mock.js v3 —— 本地模拟数据层（任务三教师端 + 任务四管理端）
+// js/mock.js v4 —— 本地模拟数据层（任务三/四/五）
 const KEY = 'lab_mock_data_v1';
 
 const DEFAULT_DATA = {
@@ -8,12 +8,16 @@ const DEFAULT_DATA = {
     { id: 'L003', name: '人工智能实验室', type: '科研实验室', location: '实训楼 B208', capacity: 40, status: '维护中', devices: 'GPU服务器2台、电脑40台', purpose: '算法模型训练与科研项目', openHours: '周一至周五 09:00-17:00' },
     { id: 'L004', name: '单片机实验室', type: '教学实验室', location: '实训楼 B106', capacity: 50, status: '开放', devices: '开发板50套、示波器10台', purpose: '嵌入式与单片机课程实训', openHours: '周一至周五 08:00-20:00' }
   ],
+
   equipments: [
-    { id: 'E001', name: '数字示波器', labName: '单片机实验室', total: 10, available: 6 },
-    { id: 'E002', name: '网络交换机', labName: '网络技术实验室', total: 10, available: 4 },
-    { id: 'E003', name: '开发板套件', labName: '单片机实验室', total: 50, available: 32 },
-    { id: 'E004', name: '投影仪', labName: '软件工程实验室', total: 3, available: 1 }
+    { id: 'E001', assetNo: 'SB-2024-001', name: '数字示波器', labId: 'L004', labName: '单片机实验室', location: 'B106-柜1', total: 10, available: 8, condition: '正常' },
+    { id: 'E002', assetNo: 'SB-2024-002', name: '网络交换机', labId: 'L002', labName: '网络技术实验室', location: 'A305-机架2', total: 10, available: 6, condition: '正常' },
+    { id: 'E003', assetNo: 'SB-2024-003', name: '开发板套件', labId: 'L004', labName: '单片机实验室', location: 'B106-柜3', total: 50, available: 30, condition: '正常' },
+    { id: 'E004', assetNo: 'SB-2024-004', name: '投影仪', labId: 'L001', labName: '软件工程实验室', location: 'A301-讲台', total: 3, available: 1, condition: '正常' },
+    { id: 'E005', assetNo: 'SB-2024-005', name: 'GPU 服务器', labId: 'L003', labName: '人工智能实验室', location: 'B208-机房', total: 2, available: 0, condition: '维修中' },
+    { id: 'E006', assetNo: 'SB-2024-006', name: '高精度万用表', labId: 'L004', labName: '单片机实验室', location: 'B106-柜2', total: 6, available: 6, condition: '损坏' }
   ],
+
   bookings: [
     {
       id: 'B1001', labId: 'L001', labName: '软件工程实验室', date: '2026-12-18', start: '08:00', end: '10:00',
@@ -45,11 +49,13 @@ const DEFAULT_DATA = {
       useConfirm: { area: '是', device: '否', clean: '是', abnormalDesc: '投影仪无法开机，座椅缺 2 把', time: '2026-12-14 16:20' }
     }
   ],
+
   messages: [
     { id: 'M001', title: '预约提交成功', content: '「软件工程实验室」12月18日 08:00-10:00 预约已进入审核队列。', time: '2026-12-14 10:12', read: false },
     { id: 'M002', title: '待使用确认', content: '「软件工程实验室」12月15日的使用已结束，请完成用后确认。', time: '2026-12-15 10:00', read: false },
     { id: 'M003', title: '系统通知', content: '实验室管理系统已完成本学期基础数据初始化。', time: '2026-12-10 09:00', read: true }
   ],
+
   labRequests: [
     {
       id: 'R2001', name: '大数据分析实验室', type: '科研实验室', location: '实训楼 C402', capacity: 45,
@@ -58,13 +64,59 @@ const DEFAULT_DATA = {
       timeline: [{ status: '审批中', time: '2026-12-12 14:20', note: '教师提交创建申请' }]
     }
   ],
+
   borrowRequests: [
-    { id: 'BR2001', equipmentId: 'E001', equipmentName: '数字示波器', labName: '单片机实验室', count: 1, applicant: '张老师', purpose: '单片机课程实训', time: '2026-12-14 09:30', status: '待审批' }
+    {
+      id: 'BR2001', equipmentId: 'E001', equipmentName: '数字示波器', assetNo: 'SB-2024-001',
+      labName: '单片机实验室', count: 1, applicant: '张老师', purpose: '单片机课程实训',
+      planTakeTime: '2026-12-16 09:00', planReturnTime: '2026-12-20 17:00',
+      submitTime: '2026-12-14 09:30', status: '待审批', rejectReason: '',
+      deliverTime: '', deliverCheck: '', actualReturnTime: '', acceptResult: '',
+      timeline: [{ status: '待审批', time: '2026-12-14 09:30', note: '教师提交借用申请' }]
+    },
+    {
+      id: 'BR2002', equipmentId: 'E002', equipmentName: '网络交换机', assetNo: 'SB-2024-002',
+      labName: '网络技术实验室', count: 2, applicant: '张老师', purpose: '网络组建实训',
+      planTakeTime: '2026-12-16 14:00', planReturnTime: '2026-12-19 17:00',
+      submitTime: '2026-12-13 15:00', status: '待交付', rejectReason: '',
+      deliverTime: '', deliverCheck: '', actualReturnTime: '', acceptResult: '',
+      timeline: [
+        { status: '待审批', time: '2026-12-13 15:00', note: '教师提交借用申请' },
+        { status: '待交付', time: '2026-12-14 08:40', note: '院长审批通过，等待管理员交付' }
+      ]
+    },
+    {
+      id: 'BR2003', equipmentId: 'E003', equipmentName: '开发板套件', assetNo: 'SB-2024-003',
+      labName: '单片机实验室', count: 5, applicant: '张老师', purpose: '嵌入式课程实训',
+      planTakeTime: '2026-12-10 09:00', planReturnTime: '2026-12-12 17:00',
+      submitTime: '2026-12-09 10:00', status: '借用中', rejectReason: '',
+      deliverTime: '2026-12-10 09:10', deliverCheck: '包装完好，配件齐全', actualReturnTime: '', acceptResult: '',
+      timeline: [
+        { status: '待审批', time: '2026-12-09 10:00', note: '教师提交借用申请' },
+        { status: '待交付', time: '2026-12-09 16:00', note: '院长审批通过' },
+        { status: '借用中', time: '2026-12-10 09:10', note: '管理员完成交付' }
+      ]
+    },
+    {
+      id: 'BR2004', equipmentId: 'E004', equipmentName: '投影仪', assetNo: 'SB-2024-004',
+      labName: '软件工程实验室', count: 1, applicant: '张老师', purpose: '课程答辩',
+      planTakeTime: '2026-12-12 08:00', planReturnTime: '2026-12-14 17:00',
+      submitTime: '2026-12-11 09:00', status: '已归还', rejectReason: '',
+      deliverTime: '2026-12-12 08:05', deliverCheck: '外观完好', actualReturnTime: '2026-12-14 16:00', acceptResult: '合格',
+      timeline: [
+        { status: '待审批', time: '2026-12-11 09:00', note: '教师提交借用申请' },
+        { status: '待交付', time: '2026-12-11 14:00', note: '院长审批通过' },
+        { status: '借用中', time: '2026-12-12 08:05', note: '管理员完成交付' },
+        { status: '已归还', time: '2026-12-14 16:00', note: '归还验收合格，库存已回补' }
+      ]
+    }
   ],
+
   labPlans: [
     { id: 'P001', labId: 'L001', type: '教学占用', weekday: '周一', start: '08:00', end: '10:00', note: '软件工程24-1班 Java 实训' },
     { id: 'P002', labId: 'L003', type: '计划维护', weekday: '周三', start: '14:00', end: '16:00', note: 'GPU 服务器例行检修' }
   ],
+
   exceptions: [
     {
       id: 'EX2001', bookingId: 'B1002', labName: '网络技术实验室', date: '2026-12-14',
@@ -72,6 +124,7 @@ const DEFAULT_DATA = {
       status: '待处理', handleResult: '', handler: '', handleTime: ''
     }
   ],
+
   users: [
     { id: 'U001', name: '张老师', account: 'teacher01', role: 'teacher', status: '正常' },
     { id: 'U002', name: '李院长', account: 'dean01', role: 'dean', status: '正常' },
@@ -87,6 +140,8 @@ export const ROLE_TEXT = {
   super_admin: '超级管理员'
 };
 
+export const CONDITION_LIST = ['正常', '损坏', '维修中', '停用'];
+
 function clone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
@@ -95,6 +150,12 @@ function normalize(data) {
   data.labPlans = data.labPlans || [];
   data.exceptions = data.exceptions || [];
   data.labRequests = data.labRequests || [];
+  data.borrowRequests = data.borrowRequests || [];
+  data.equipments.forEach((e, i) => {
+    if (!e.assetNo) e.assetNo = 'SB-2024-' + String(i + 1).padStart(3, '0');
+    if (!e.location) e.location = '待登记';
+    if (!e.condition) e.condition = '正常';
+  });
   data.bookings.forEach(b => {
     if (!Array.isArray(b.timeline)) {
       b.timeline = [{ status: b.status, time: b.createdAt || '', note: '历史记录' }];
@@ -199,7 +260,6 @@ export function setLabStatus(id, status) {
   return { ok: true, msg: `状态已改为「${status}」` };
 }
 
-/* ========= 开放时段 / 教学占用 / 计划维护 / 临时关闭 ========= */
 export function listLabPlans(labId = '') {
   const rows = load().labPlans;
   return (labId ? rows.filter(p => p.labId === labId) : rows.slice()).reverse();
@@ -225,6 +285,227 @@ export function removeLabPlan(id) {
   data.labPlans.splice(index, 1);
   save(data);
   return { ok: true, msg: '已删除该时段记录' };
+}
+
+/* ================= 设备 ================= */
+// 可借状态由状况和可借数量推导，不硬编码
+export function getEquipState(e) {
+  if (e.condition !== '正常') return e.condition;
+  return e.available > 0 ? '可借' : '不可借';
+}
+
+export function listEquipments(keyword = '', labName = '', state = '') {
+  const kw = keyword.trim();
+  return load().equipments.filter(e => {
+    const hitKw = !kw || e.name.includes(kw) || e.assetNo.includes(kw) || e.location.includes(kw);
+    const hitLab = !labName || e.labName === labName;
+    const hitState = !state || getEquipState(e) === state;
+    return hitKw && hitLab && hitState;
+  });
+}
+
+export function getEquipmentById(id) {
+  return load().equipments.find(e => e.id === id) || null;
+}
+
+export function addEquipment({ assetNo, name, labName, location, total, condition }) {
+  const data = load();
+  const n = Number(total);
+  if (!n || n <= 0) return { ok: false, msg: '入库数量必须大于 0' };
+  const dup = data.equipments.some(e => e.assetNo === assetNo);
+  if (dup) return { ok: false, msg: '该资产标识已存在' };
+  const normal = (condition || '正常') === '正常';
+  data.equipments.push({
+    id: nextId(data.equipments, 'E', 1),
+    assetNo, name, labName,
+    location: location || '待登记',
+    total: n,
+    available: normal ? n : 0,
+    condition: condition || '正常'
+  });
+  save(data);
+  return { ok: true, msg: '设备已入库' };
+}
+
+export function addEquipmentStock(id, count) {
+  const data = load();
+  const item = data.equipments.find(e => e.id === id);
+  if (!item) return { ok: false, msg: '设备不存在' };
+  const n = Number(count);
+  if (!n || n <= 0) return { ok: false, msg: '补充数量必须大于 0' };
+  item.total += n;
+  if (item.condition === '正常') item.available += n;
+  save(data);
+  return { ok: true, msg: `已补充 ${n} 台` };
+}
+
+export function setEquipmentCondition(id, condition) {
+  const data = load();
+  const item = data.equipments.find(e => e.id === id);
+  if (!item) return { ok: false, msg: '设备不存在' };
+  item.condition = condition;
+  if (condition !== '正常') {
+    item.available = 0;
+  } else if (item.available === 0) {
+    item.available = Math.max(0, item.total - borrowedCount(data, item.id));
+  }
+  save(data);
+  return { ok: true, msg: `设备状况已改为「${condition}」` };
+}
+
+function borrowedCount(data, equipmentId) {
+  return data.borrowRequests
+    .filter(b => b.equipmentId === equipmentId && (b.status === '借用中' || b.status === '待交付' || b.status === '异常待处理'))
+    .reduce((sum, b) => sum + Number(b.count || 0), 0);
+}
+
+/* ========= 借用申请 ========= */
+export function getBorrowState(b) {
+  if (b.status === '借用中' && nowText() > b.planReturnTime) return '逾期';
+  return b.status;
+}
+
+export function listBorrowRequests(status = '') {
+  const rows = load().borrowRequests.slice().reverse();
+  const filtered = status ? rows.filter(b => getBorrowState(b) === status) : rows;
+  const weight = s => (s === '待审批' || s === '待交付' ? 0 : 1);
+  return filtered.sort((a, b) => weight(getBorrowState(a)) - weight(getBorrowState(b)));
+}
+
+export function getBorrowRequestById(id) {
+  return load().borrowRequests.find(b => b.id === id) || null;
+}
+
+export function submitBorrowRequest({ equipmentId, count, purpose, planTakeTime, planReturnTime }) {
+  const data = load();
+  const eq = data.equipments.find(e => e.id === equipmentId);
+  if (!eq) return { ok: false, msg: '设备不存在' };
+  if (eq.condition !== '正常') return { ok: false, msg: `设备当前状况为「${eq.condition}」，不可借用` };
+
+  const n = Number(count);
+  if (!n || n <= 0) return { ok: false, msg: '借用数量必须大于 0' };
+  if (n > eq.available) return { ok: false, msg: `借用数量超过可借数量（当前可借 ${eq.available}）` };
+  if (!String(purpose).trim()) return { ok: false, msg: '请填写借用用途' };
+  if (!planTakeTime || !planReturnTime) return { ok: false, msg: '请填写预计领用时间和应还时间' };
+  if (planReturnTime <= planTakeTime) return { ok: false, msg: '应还时间必须晚于预计领用时间' };
+
+  const dup = data.borrowRequests.some(b =>
+    b.equipmentId === equipmentId && b.planTakeTime === planTakeTime &&
+    (b.status === '待审批' || b.status === '待交付')
+  );
+  if (dup) return { ok: false, msg: '该设备同一领用时间的申请已提交，请勿重复提交' };
+
+  data.borrowRequests.push({
+    id: nextId(data.borrowRequests, 'BR', 2001),
+    equipmentId: eq.id,
+    equipmentName: eq.name,
+    assetNo: eq.assetNo,
+    labName: eq.labName,
+    count: n,
+    applicant: '张老师',
+    purpose: String(purpose).trim(),
+    planTakeTime,
+    planReturnTime,
+    submitTime: nowText(),
+    status: '待审批',
+    rejectReason: '',
+    deliverTime: '', deliverCheck: '', actualReturnTime: '', acceptResult: '',
+    timeline: [{ status: '待审批', time: nowText(), note: '教师提交借用申请' }]
+  });
+  pushMessage(data, '设备借用申请已提交', `「${eq.name}」×${n} 已提交，等待院长审批。`);
+  save(data);
+  return { ok: true, msg: '借用申请已提交，等待院长审批' };
+}
+
+export function auditBorrowRequest(id, pass, reason = '') {
+  const data = load();
+  const item = data.borrowRequests.find(b => b.id === id);
+  if (!item) return { ok: false, msg: '申请不存在' };
+  if (item.status !== '待审批') return { ok: false, msg: '该申请已处理' };
+  if (!pass && !String(reason).trim()) return { ok: false, msg: '驳回必须填写原因' };
+
+  if (pass) {
+    const eq = data.equipments.find(e => e.id === item.equipmentId);
+    if (!eq) return { ok: false, msg: '设备不存在' };
+    if (eq.condition !== '正常') return { ok: false, msg: `设备当前状况为「${eq.condition}」，无法通过` };
+    if (eq.available < item.count) return { ok: false, msg: `可借数量不足（当前可借 ${eq.available}）` };
+
+    eq.available -= item.count;
+    item.status = '待交付';
+    pushTimeline(item, '待交付', '院长审批通过，等待管理员交付');
+    pushMessage(data, '设备借用已通过', `「${item.equipmentName}」×${item.count} 已通过审批，请按约定时间领取。`);
+  } else {
+    item.status = '已驳回';
+    item.rejectReason = String(reason).trim();
+    pushTimeline(item, '已驳回', '院长驳回：' + item.rejectReason);
+    pushMessage(data, '设备借用被驳回', `「${item.equipmentName}」借用申请被驳回：${item.rejectReason}`);
+  }
+
+  save(data);
+  return { ok: true, msg: pass ? '已通过，库存已扣减' : '已驳回' };
+}
+
+export function deliverBorrow(id, check) {
+  const data = load();
+  const item = data.borrowRequests.find(b => b.id === id);
+  if (!item) return { ok: false, msg: '申请不存在' };
+  if (item.status !== '待交付') return { ok: false, msg: '该申请不在待交付状态' };
+  if (!String(check).trim()) return { ok: false, msg: '请填写交接状况' };
+
+  item.status = '借用中';
+  item.deliverTime = nowText();
+  item.deliverCheck = String(check).trim();
+  pushTimeline(item, '借用中', '管理员完成交付：' + item.deliverCheck);
+  save(data);
+  return { ok: true, msg: '交付登记完成，状态转为借用中' };
+}
+
+export function acceptReturn(id, result, note = '', newCondition = '') {
+  const data = load();
+  const item = data.borrowRequests.find(b => b.id === id);
+  if (!item) return { ok: false, msg: '申请不存在' };
+
+  const state = getBorrowState(item);
+  if (state !== '借用中' && state !== '逾期') {
+    return { ok: false, msg: '该申请不在借用中或逾期状态' };
+  }
+
+  const eq = data.equipments.find(e => e.id === item.equipmentId);
+  item.actualReturnTime = nowText();
+
+  if (result === '合格') {
+    item.status = '已归还';
+    item.acceptResult = '合格' + (note ? '：' + note : '');
+    if (eq) {
+      eq.available = Math.min(eq.total, eq.available + Number(item.count));
+    }
+    pushTimeline(item, '已归还', '归还验收合格，库存已回补');
+  } else {
+    item.status = '异常待处理';
+    item.acceptResult = '不合格' + (note ? '：' + note : '');
+    if (eq && newCondition) {
+      eq.condition = newCondition;
+      eq.available = Math.max(0, eq.available - 0);
+    }
+    pushTimeline(item, '异常待处理', '归还验收不合格，已转异常待处理');
+  }
+
+  save(data);
+  return { ok: true, msg: result === '合格' ? '验收完成，设备已归还' : '已转异常待处理' };
+}
+
+export function finishBorrowException(id, note) {
+  const data = load();
+  const item = data.borrowRequests.find(b => b.id === id);
+  if (!item) return { ok: false, msg: '申请不存在' };
+  if (item.status !== '异常待处理') return { ok: false, msg: '该申请不在异常待处理状态' };
+  if (!String(note).trim()) return { ok: false, msg: '请填写处理结果' };
+
+  item.status = '已归还';
+  item.acceptResult = (item.acceptResult || '不合格') + '；处理结果：' + String(note).trim();
+  pushTimeline(item, '已归还', '异常处理完成：' + String(note).trim());
+  save(data);
+  return { ok: true, msg: '异常已处理，借用流程结束' };
 }
 
 /* ================= 预约 ================= */
@@ -276,7 +557,6 @@ export function addBooking({ labId, date, start, end, purpose, purposeType, part
   return { ok: true, msg: '预约提交成功，等待审核' };
 }
 
-// 待审核 → 撤回
 export function withdrawBooking(id) {
   const data = load();
   const b = data.bookings.find(x => x.id === id);
@@ -288,7 +568,6 @@ export function withdrawBooking(id) {
   return { ok: true, msg: '预约已撤回' };
 }
 
-// 待审核 / 已通过 → 取消
 export function cancelBooking(id) {
   const data = load();
   const b = data.bookings.find(x => x.id === id);
@@ -318,7 +597,6 @@ export function auditBooking(id, pass, reason = '') {
   return { ok: true, msg: pass ? '已通过' : '已驳回' };
 }
 
-/* ========= 使用后确认 ========= */
 export function submitUseConfirm(bookingId, answers, abnormalDesc = '') {
   const data = load();
   const b = data.bookings.find(x => x.id === bookingId);
@@ -369,7 +647,7 @@ export function submitUseConfirm(bookingId, answers, abnormalDesc = '') {
   return { ok: true, msg: bad.length ? '已提交，异常已转管理员待办' : '用后确认已提交，流程结束' };
 }
 
-/* ========= 异常待办 ========= */
+/* ================= 异常待办（实验室使用） ================= */
 export function listExceptions() {
   const rows = load().exceptions.slice().reverse();
   return rows.sort((a, b) => (a.status === '待处理' ? 0 : 1) - (b.status === '待处理' ? 0 : 1));
@@ -399,82 +677,6 @@ export function handleException(id, result, handler = '王管理员') {
   pushMessage(data, '异常已结案', `「${ex.labName}」异常已由${handler}处理完毕。`);
   save(data);
   return { ok: true, msg: '已结案' };
-}
-
-/* ================= 设备 ================= */
-export function listEquipments(keyword = '') {
-  const kw = keyword.trim();
-  return load().equipments.filter(e => !kw || e.name.includes(kw) || e.labName.includes(kw));
-}
-
-export function addEquipment({ name, labName, total }) {
-  const data = load();
-  data.equipments.push({
-    id: nextId(data.equipments, 'E', 1),
-    name, labName,
-    total: Number(total),
-    available: Number(total)
-  });
-  save(data);
-  return { ok: true, msg: '设备已入库' };
-}
-
-export function addEquipmentStock(id, count) {
-  const data = load();
-  const item = data.equipments.find(e => e.id === id);
-  if (!item) return { ok: false, msg: '设备不存在' };
-  const n = Number(count);
-  if (!n || n <= 0) return { ok: false, msg: '补充数量必须大于 0' };
-  item.total += n;
-  item.available += n;
-  save(data);
-  return { ok: true, msg: `已补充 ${n} 台` };
-}
-
-export function borrowEquipment(equipmentId) {
-  const data = load();
-  const eq = data.equipments.find(e => e.id === equipmentId);
-  if (!eq) return { ok: false, msg: '设备不存在' };
-  if (eq.available <= 0) return { ok: false, msg: '该设备暂无可借数量' };
-
-  data.borrowRequests.push({
-    id: nextId(data.borrowRequests, 'BR', 2001),
-    equipmentId: eq.id,
-    equipmentName: eq.name,
-    labName: eq.labName,
-    count: 1,
-    applicant: '张老师',
-    purpose: '课程实训',
-    time: nowText(),
-    status: '待审批'
-  });
-  save(data);
-  return { ok: true, msg: `「${eq.name}」借用申请已提交，等待院长审批` };
-}
-
-export function listBorrowRequests() {
-  return load().borrowRequests.slice().reverse();
-}
-
-export function auditBorrowRequest(id, pass) {
-  const data = load();
-  const item = data.borrowRequests.find(b => b.id === id);
-  if (!item) return { ok: false, msg: '申请不存在' };
-  if (item.status !== '待审批') return { ok: false, msg: '该申请已处理' };
-
-  if (pass) {
-    const eq = data.equipments.find(e => e.id === item.equipmentId);
-    if (!eq) return { ok: false, msg: '设备不存在' };
-    if (eq.available < item.count) return { ok: false, msg: '库存不足，无法通过' };
-    eq.available -= item.count;
-    item.status = '已通过';
-    pushMessage(data, '设备借用已通过', `「${item.equipmentName}」借用申请已通过。`);
-  } else {
-    item.status = '已驳回';
-    pushMessage(data, '设备借用被驳回', `「${item.equipmentName}」借用申请未通过审核。`);
-  }
-  save(data);
-  return { ok: true, msg: pass ? '已通过，库存已扣减' : '已驳回' };
 }
 
 /* ================= 消息 ================= */
@@ -584,7 +786,6 @@ export function setUserStatus(id, status) {
   return { ok: true, msg: `账号状态已改为「${status}」` };
 }
 
-/* 测试用：清空模拟数据 */
 export function resetMock() {
   localStorage.removeItem(KEY);
 }
