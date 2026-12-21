@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>设备交付与归还 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { listBorrowRequests, getBorrowRequestById, getBorrowState, deliverBorrow, acceptReturn, finishBorrowException, CONDITION_LIST } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('borrow-handover.html')
+
+    if (main) {
+      main.innerHTML = `
+        <h2>设备交付与归还</h2>
+        <p class="page-desc">待交付登记交接状况后转为借用中；归还时登记验收结果，合格自动回补库存。</p>
+
+        <div class="toolbar">
+          <div class="field">
+            <label for="stateSel">状态筛选</label>
+            <select id="stateSel">
+              <option value="">全部</option>
+              <option value="待交付">待交付</option>
+              <option value="借用中">借用中</option>
+              <option value="逾期">逾期</option>
+              <option value="已归还">已归还</option>
+              <option value="异常待处理">异常待处理</option>
+              <option value="已驳回">已驳回</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" type="button" id="searchBtn">查询</button>
+        </div>
+
+        <div id="box"></div>
+        <div id="detail"></div>
+      `
+
+      const box = document.getElementById('box')
+      const detail = document.getElementById('detail')
+      const stateSel = document.getElementById('stateSel')
+
+      const TAG = {
+        '待交付': 'tag-warn',
+        '借用中': 'tag-info',
+        '逾期': 'tag-danger',
+        '已归还': 'tag-ok',
+        '异常待处理': 'tag-danger',
+        '已驳回': 'tag-danger',
+        '待审批': 'tag-warn'
+      }
+
+      function renderTable() {
+        const rows = listBorrowRequests(stateSel.value)
+
+        if (!rows.length) {
+          box.innerHTML = '<p class="empty-tip">没有符合条件的借用记录</p>'
+          return
+        }
+
+        box.innerHTML = `
+          <table class="table">
+            <caption>借用记录（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">申请号</th>
+                <th scope="col">设备</th>
+                <th scope="col">借用人</th>
+                <th scope="col">数量</th>
+                <th scope="col">应还时间</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(b => {
+                const state = getBorrowState(b)
+                let label = '查看'
+                if (state === '待交付') label = '交付登记'
+                else if (state === '借用中' || state === '逾期') label = '归还验收'
+                else if (state === '异常待处理') label = '处理异常'
+                return `<tr>
+                  <td>${b.id}</td>
+                  <td>${b.equipmentName}<br><span class="text-muted">${b.assetNo}</span></td>
+                  <td>${b.applicant}</td>
+                  <td>${b.count}</td>
+                  <td>${b.planReturnTime}</td>
+                  <td><span class="tag ${TAG[state] || 'tag-info'}">${state}</span></td>
+                  <td><button class="btn btn-primary" type="button" data-view="${b.id}">${label}</button></td>
+                </tr>`
+              }).join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderDetail(id) {
+        const b = getBorrowRequestById(id)
+        if (!b) { detail.innerHTML = ''; return }
+        const state = getBorrowState(b)
+
+        let form = ''
+        if (state === '待交付') {
+          form = `
+            <div class="form-row">
+              <label for="check">交接状况 <span class="req">*</span></label>
+              <input type="text" id="check" placeholder="例如：外观完好，配件齐全，数量核对无误">
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="button" id="deliverBtn">确认交付</button>
+            </div>`
+        } else if (state === '借用中' || state === '逾期') {
+          form = `
+            <div class="form-row">
+              <label for="result">验收结果 <span class="req">*</span></label>
+              <select id="result">
+                <option value="合格">合格</option>
+                <option value="不合格">不合格</option>
+              </select>
+            </div>
+            <div class="form-row">
+              <label for="note">备注说明</label>
+              <input type="text" id="note" placeholder="例如：外观正常；不合格时填写损坏情况">
+            </div>
+            <div class="form-row">
+              <label for="newCond">不合格时设备状况改为</label>
+              <select id="newCond">
+                ${CONDITION_LIST.map(c => `<option value="${c}"${c === '损坏' ? ' selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="button" id="returnBtn">提交归还验收</button>
+            </div>`
+        } else if (state === '异常待处理') {
+          form = `
+            <div class="form-row">
+              <label for="fixNote">处理结果 <span class="req">*</span></label>
+              <input type="text" id="fixNote" placeholder="例如：已维修完成，恢复可借">
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-primary" type="button" id="fixBtn">提交处理并结案</button>
+            </div>`
+        } else {
+          form = '<p class="text-muted">该记录已结束，无需操作。</p>'
+        }
+
+        detail.innerHTML = `
+          <section class="detail-panel">
+            <h3>借用详情 ${b.id}</h3>
+            <dl class="kv">
+              <dt>设备</dt><dd>${b.equipmentName}（${b.assetNo}）</dd>
+              <dt>所属实验室</dt><dd>${b.labName}</dd>
+              <dt>借用人</dt><dd>${b.applicant}</dd>
+              <dt>借用数量</dt><dd>${b.count} 台</dd>
+              <dt>用途</dt><dd>${b.purpose}</dd>
+              <dt>预计领用</dt><dd>${b.planTakeTime}</dd>
+              <dt>应还时间</dt><dd>${b.planReturnTime}</dd>
+              <dt>当前状态</dt><dd><span class="tag ${TAG[state] || 'tag-info'}">${state}</span></dd>
+              <dt>实际交付</dt><dd>${b.deliverTime || '—'}</dd>
+              <dt>交接状况</dt><dd>${b.deliverCheck || '—'}</dd>
+              <dt>实还时间</dt><dd>${b.actualReturnTime || '—'}</dd>
+              <dt>验收结果</dt><dd>${b.acceptResult || '—'}</dd>
+            </dl>
+
+            <h3>流转记录</h3>
+            <ul class="timeline">
+              ${(b.timeline || []).map(t => `
+                <li>
+                  <span class="tl-status">${t.status}</span>
+                  <span class="tl-time">${t.time}</span>
+                  <p class="tl-note">${t.note}</p>
+                </li>`).join('')}
+            </ul>
+
+            ${form}
+          </section>`
+      }
+
+      box.addEventListener('click', ev => {
+        const btn = ev.target.closest('button[data-view]')
+        if (!btn) return
+        renderDetail(btn.dataset.view)
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
+      })
+
+      detail.addEventListener('click', ev => {
+        const id = detail.querySelector('h3').innerText.replace('借用详情 ', '').trim()
+
+        if (ev.target.id === 'deliverBtn') {
+          const check = document.getElementById('check').value.trim()
+          if (!check) return showError('请填写交接状况')
+          if (!confirm('确认完成交付登记？')) return
+          const res = deliverBorrow(id, check)
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+          renderDetail(id)
+        }
+
+        if (ev.target.id === 'returnBtn') {
+          const result = document.getElementById('result').value
+          const note = document.getElementById('note').value.trim()
+          const newCond = document.getElementById('newCond').value
+          if (result === '不合格' && !note) return showError('验收不合格时必须填写说明')
+          if (!confirm(`确认提交归还验收（${result}）？`)) return
+          const res = acceptReturn(id, result, note, result === '不合格' ? newCond : '')
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+          renderDetail(id)
+        }
+
+        if (ev.target.id === 'fixBtn') {
+          const note = document.getElementById('fixNote').value.trim()
+          if (!note) return showError('请填写处理结果')
+          const res = finishBorrowException(id, note)
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+          renderDetail(id)
+        }
+      })
+
+      document.getElementById('searchBtn').addEventListener('click', renderTable)
+      stateSel.addEventListener('change', renderTable)
+
+      renderTable()
+    }
+  </script>
+</body>
+</html>
