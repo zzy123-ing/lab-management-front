@@ -12,7 +12,7 @@
 
   <script type="module">
     import { mountLayout } from '../js/layout.js'
-    import { listEquipments, borrowEquipment } from '../js/mock.js'
+    import { getLabs, listEquipments, getEquipmentById, getEquipState, submitBorrowRequest } from '../js/mock.js'
     import { showError, showSuccess } from '../js/ui.js'
 
     const main = mountLayout('equipment-list.html')
@@ -20,27 +20,56 @@
     if (main) {
       main.innerHTML = `
         <h2>设备列表</h2>
-        <p class="page-desc">可借数量为 0 的设备暂不可借用，借用后请按约定时间归还。</p>
+        <p class="page-desc">只有状况为「正常」且可借数量大于 0 的设备可以申请借用。</p>
 
         <div class="toolbar">
           <div class="field">
             <label for="kw">关键字</label>
-            <input id="kw" type="search" placeholder="设备名称 / 所属实验室">
+            <input id="kw" type="search" placeholder="设备名称 / 资产标识 / 位置">
+          </div>
+          <div class="field">
+            <label for="labSel">所属实验室</label>
+            <select id="labSel">
+              <option value="">全部实验室</option>
+              ${getLabs().map(l => `<option value="${l.name}">${l.name}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="stateSel">可借状态</label>
+            <select id="stateSel">
+              <option value="">全部</option>
+              <option value="可借">可借</option>
+              <option value="不可借">不可借</option>
+              <option value="损坏">损坏</option>
+              <option value="维修中">维修中</option>
+              <option value="停用">停用</option>
+            </select>
           </div>
           <button class="btn btn-primary" type="button" id="searchBtn">查询</button>
         </div>
 
         <div id="box"></div>
+        <div id="detail"></div>
       `
 
-      const kw = document.getElementById('kw')
       const box = document.getElementById('box')
+      const detail = document.getElementById('detail')
+      const kw = document.getElementById('kw')
+      const labSel = document.getElementById('labSel')
+      const stateSel = document.getElementById('stateSel')
 
-      function render() {
-        const rows = listEquipments(kw.value)
+      function tagOf(state) {
+        if (state === '可借') return 'tag-ok'
+        if (state === '不可借') return 'tag-info'
+        if (state === '维修中') return 'tag-warn'
+        return 'tag-danger'
+      }
+
+      function renderTable() {
+        const rows = listEquipments(kw.value, labSel.value, stateSel.value)
 
         if (!rows.length) {
-          box.innerHTML = '<p class="empty-tip">没有找到符合条件的设备</p>'
+          box.innerHTML = '<p class="empty-tip">没有符合条件的设备</p>'
           return
         }
 
@@ -49,50 +78,146 @@
             <caption>设备清单（共 ${rows.length} 条）</caption>
             <thead>
               <tr>
-                <th scope="col">编号</th>
+                <th scope="col">资产标识</th>
                 <th scope="col">设备名称</th>
                 <th scope="col">所属实验室</th>
-                <th scope="col">总数</th>
-                <th scope="col">可借数量</th>
+                <th scope="col">位置</th>
+                <th scope="col">可借状态</th>
+                <th scope="col">设备状况</th>
+                <th scope="col">可借 / 总数</th>
                 <th scope="col">操作</th>
               </tr>
             </thead>
             <tbody>
-              ${rows.map(e => `
-                <tr>
-                  <td>${e.id}</td>
+              ${rows.map(e => {
+                const state = getEquipState(e)
+                return `<tr>
+                  <td>${e.assetNo}</td>
                   <td>${e.name}</td>
                   <td>${e.labName}</td>
-                  <td>${e.total}</td>
-                  <td>${e.available}</td>
+                  <td>${e.location}</td>
+                  <td><span class="tag ${tagOf(state)}">${state}</span></td>
+                  <td>${e.condition}</td>
+                  <td>${e.available} / ${e.total}</td>
                   <td>
-                    ${e.available > 0
-                      ? `<button class="btn btn-primary" type="button" data-id="${e.id}">借用</button>`
-                      : '<span class="text-muted">暂无库存</span>'}
+                    <button class="btn btn-default" type="button" data-view="${e.id}">详情</button>
+                    ${state === '可借' ? `<button class="btn btn-primary" type="button" data-borrow="${e.id}">申请借用</button>` : ''}
                   </td>
-                </tr>`).join('')}
+                </tr>`
+              }).join('')}
             </tbody>
           </table>`
       }
 
-      document.getElementById('searchBtn').addEventListener('click', render)
-      kw.addEventListener('keydown', e => { if (e.key === 'Enter') render() })
+      function renderDetail(id, mode) {
+        const e = getEquipmentById(id)
+        if (!e) return
+        const state = getEquipState(e)
 
-      box.addEventListener('click', e => {
-        const btn = e.target.closest('button[data-id]')
-        if (!btn) return
-        if (!confirm('确定借用该设备吗？')) return
+        if (mode === 'borrow') {
+          if (state !== '可借') {
+            detail.innerHTML = `<section class="detail-panel"><p class="empty-tip">该设备当前不可借用（${state}）</p></section>`
+            return
+          }
+          detail.innerHTML = `
+            <section class="detail-panel">
+              <h3>借用申请 · ${e.name}（${e.assetNo}）</h3>
+              <dl class="kv">
+                <dt>所属实验室</dt><dd>${e.labName}</dd>
+                <dt>设备位置</dt><dd>${e.location}</dd>
+                <dt>可借数量</dt><dd>${e.available} / ${e.total}</dd>
+              </dl>
+              <form id="borrowForm" novalidate>
+                <div class="form-row">
+                  <label for="bCount">借用数量 <span class="req">*</span></label>
+                  <input type="number" id="bCount" min="1" max="${e.available}" value="1">
+                </div>
+                <div class="form-row">
+                  <label for="bPurpose">借用用途 <span class="req">*</span></label>
+                  <input type="text" id="bPurpose" placeholder="例如：单片机课程实训">
+                </div>
+                <div class="form-row">
+                  <label for="bTake">预计领用时间 <span class="req">*</span></label>
+                  <input type="datetime-local" id="bTake">
+                </div>
+                <div class="form-row">
+                  <label for="bReturn">应还时间 <span class="req">*</span></label>
+                  <input type="datetime-local" id="bReturn">
+                </div>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary">提交借用申请</button>
+                </div>
+              </form>
+            </section>`
 
-        const res = borrowEquipment(btn.dataset.id)
-        if (res.ok) {
-          showSuccess(res.msg)
-          render()
-        } else {
-          showError(res.msg)
+          document.getElementById('borrowForm').addEventListener('submit', ev => {
+            ev.preventDefault()
+            const submitBtn = ev.target.querySelector('button[type="submit"]')
+            submitBtn.disabled = true
+
+            const count = document.getElementById('bCount').value.trim()
+            const purpose = document.getElementById('bPurpose').value.trim()
+            const take = document.getElementById('bTake').value
+            const back = document.getElementById('bReturn').value
+
+            if (!count || Number(count) <= 0) { submitBtn.disabled = false; return showError('借用数量必须大于 0') }
+            if (!purpose) { submitBtn.disabled = false; return showError('请填写借用用途') }
+            if (!take || !back) { submitBtn.disabled = false; return showError('请填写预计领用时间和应还时间') }
+            if (back.replace('T', ' ') <= take.replace('T', ' ')) {
+              submitBtn.disabled = false
+              return showError('应还时间必须晚于预计领用时间')
+            }
+
+            const res = submitBorrowRequest({
+              equipmentId: e.id,
+              count,
+              purpose,
+              planTakeTime: take.replace('T', ' '),
+              planReturnTime: back.replace('T', ' ')
+            })
+
+            submitBtn.disabled = false
+            res.ok ? showSuccess(res.msg) : showError(res.msg)
+            if (res.ok) {
+              detail.innerHTML = ''
+              renderTable()
+            }
+          })
+          return
+        }
+
+        detail.innerHTML = `
+          <section class="detail-panel">
+            <h3>设备详情 ${e.assetNo}</h3>
+            <dl class="kv">
+              <dt>设备名称</dt><dd>${e.name}</dd>
+              <dt>所属实验室</dt><dd>${e.labName}</dd>
+              <dt>存放位置</dt><dd>${e.location}</dd>
+              <dt>设备状况</dt><dd>${e.condition}</dd>
+              <dt>可借状态</dt><dd><span class="tag ${tagOf(state)}">${state}</span></dd>
+              <dt>可借数量</dt><dd>${e.available} / ${e.total}</dd>
+              <dt>已被借用</dt><dd>${e.total - e.available} 台</dd>
+            </dl>
+          </section>`
+      }
+
+      box.addEventListener('click', ev => {
+        const viewBtn = ev.target.closest('button[data-view]')
+        if (viewBtn) { renderDetail(viewBtn.dataset.view, 'view'); return }
+
+        const borrowBtn = ev.target.closest('button[data-borrow]')
+        if (borrowBtn) {
+          renderDetail(borrowBtn.dataset.borrow, 'borrow')
+          window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
         }
       })
 
-      render()
+      document.getElementById('searchBtn').addEventListener('click', renderTable)
+      kw.addEventListener('keydown', ev => { if (ev.key === 'Enter') renderTable() })
+      labSel.addEventListener('change', renderTable)
+      stateSel.addEventListener('change', renderTable)
+
+      renderTable()
     }
   </script>
 </body>
