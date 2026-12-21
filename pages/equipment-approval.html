@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>设备借用审批 - 实验室管理系统</title>
+  <link rel="stylesheet" href="../css/main.css">
+  <link rel="stylesheet" href="../css/pages.css">
+</head>
+<body>
+  <div id="app"></div>
+
+  <script type="module">
+    import { mountLayout } from '../js/layout.js'
+    import { listBorrowRequests, getBorrowRequestById, getEquipmentById, getBorrowState, getEquipState, auditBorrowRequest } from '../js/mock.js'
+    import { showError, showSuccess } from '../js/ui.js'
+
+    const main = mountLayout('equipment-approval.html')
+
+    if (main) {
+      main.innerHTML = `
+        <h2>设备借用审批</h2>
+        <p class="page-desc">审批通过即预占库存；驳回必须填写原因。库存不足或设备非正常状况时不能通过。</p>
+        <div id="box"></div>
+        <div id="detail"></div>
+      `
+
+      const box = document.getElementById('box')
+      const detail = document.getElementById('detail')
+      const TAG = {
+        '待审批': 'tag-warn',
+        '待交付': 'tag-info',
+        '借用中': 'tag-info',
+        '逾期': 'tag-danger',
+        '已归还': 'tag-ok',
+        '已驳回': 'tag-danger',
+        '异常待处理': 'tag-danger'
+      }
+
+      function renderTable() {
+        const rows = listBorrowRequests()
+
+        if (!rows.length) {
+          box.innerHTML = '<p class="empty-tip">暂无设备借用申请</p>'
+          return
+        }
+
+        box.innerHTML = `
+          <table class="table">
+            <caption>借用申请（共 ${rows.length} 条）</caption>
+            <thead>
+              <tr>
+                <th scope="col">申请号</th>
+                <th scope="col">借用人</th>
+                <th scope="col">设备</th>
+                <th scope="col">数量</th>
+                <th scope="col">用途</th>
+                <th scope="col">应还时间</th>
+                <th scope="col">状态</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows.map(b => {
+                const state = getBorrowState(b)
+                return `<tr>
+                  <td>${b.id}</td>
+                  <td>${b.applicant}</td>
+                  <td>${b.equipmentName}<br><span class="text-muted">${b.assetNo}</span></td>
+                  <td>${b.count}</td>
+                  <td>${b.purpose}</td>
+                  <td>${b.planReturnTime}</td>
+                  <td><span class="tag ${TAG[state] || 'tag-info'}">${state}</span></td>
+                  <td><button class="btn btn-primary" type="button" data-view="${b.id}">
+                    ${state === '待审批' ? '审批' : '查看'}
+                  </button></td>
+                </tr>`
+              }).join('')}
+            </tbody>
+          </table>`
+      }
+
+      function renderDetail(id) {
+        const b = getBorrowRequestById(id)
+        if (!b) { detail.innerHTML = ''; return }
+
+        const eq = getEquipmentById(b.equipmentId)
+        const state = getBorrowState(b)
+        const canPass = eq && eq.condition === '正常' && eq.available >= b.count
+
+        detail.innerHTML = `
+          <section class="detail-panel">
+            <h3>借用申请 ${b.id}</h3>
+            <dl class="kv">
+              <dt>借用人</dt><dd>${b.applicant}</dd>
+              <dt>设备名称</dt><dd>${b.equipmentName}（${b.assetNo}）</dd>
+              <dt>所属实验室</dt><dd>${b.labName}</dd>
+              <dt>借用数量</dt><dd>${b.count} 台</dd>
+              <dt>借用用途</dt><dd>${b.purpose}</dd>
+              <dt>预计领用</dt><dd>${b.planTakeTime}</dd>
+              <dt>应还时间</dt><dd>${b.planReturnTime}</dd>
+              <dt>库存信息</dt><dd>${eq ? `可借 ${eq.available} / 总数 ${eq.total}，状况「${getEquipState(eq)}」` : '—'}</dd>
+              <dt>当前状态</dt><dd><span class="tag ${TAG[state] || 'tag-info'}">${state}</span></dd>
+              <dt>驳回原因</dt><dd>${b.rejectReason || '—'}</dd>
+            </dl>
+
+            <h3>流转记录</h3>
+            <ul class="timeline">
+              ${(b.timeline || []).map(t => `
+                <li>
+                  <span class="tl-status">${t.status}</span>
+                  <span class="tl-time">${t.time}</span>
+                  <p class="tl-note">${t.note}</p>
+                </li>`).join('')}
+            </ul>
+
+            ${state === '待审批' ? `
+              ${canPass ? '' : '<p class="text-muted">当前库存或设备状况不满足通过条件。</p>'}
+              <div class="form-row" style="margin-top:16px">
+                <label for="reason">驳回原因（驳回时必填）</label>
+                <textarea id="reason" placeholder="例如：设备已被教学任务预留"></textarea>
+              </div>
+              <div class="form-actions">
+                <button class="btn btn-primary" type="button" id="passBtn" ${canPass ? '' : 'disabled'}>通过</button>
+                <button class="btn btn-danger" type="button" id="rejectBtn">驳回</button>
+              </div>` : '<p class="text-muted">该申请已处理。</p>'}
+          </section>`
+      }
+
+      box.addEventListener('click', ev => {
+        const btn = ev.target.closest('button[data-view]')
+        if (!btn) return
+        renderDetail(btn.dataset.view)
+        window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })
+      })
+
+      detail.addEventListener('click', ev => {
+        const id = detail.querySelector('h3').innerText.replace('借用申请 ', '').trim()
+
+        if (ev.target.id === 'passBtn') {
+          if (!confirm('确认通过该借用申请？通过后将预占库存。')) return
+          const res = auditBorrowRequest(id, true, '')
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+          renderDetail(id)
+        }
+
+        if (ev.target.id === 'rejectBtn') {
+          const reason = document.getElementById('reason').value.trim()
+          if (!reason) return showError('驳回必须填写原因')
+          if (!confirm('确认驳回该借用申请？')) return
+          const res = auditBorrowRequest(id, false, reason)
+          res.ok ? showSuccess(res.msg) : showError(res.msg)
+          renderTable()
+          renderDetail(id)
+        }
+      })
+
+      renderTable()
+    }
+  </script>
+</body>
+</html>
