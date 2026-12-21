@@ -26,6 +26,7 @@ const MENUS = {
     ['bookingAudit', 'booking-audit.html'],
     ['exceptionTodo', 'exception-todo.html'],
     ['equipmentStock', 'equipment-stock.html'],
+    ['borrowHandover', 'borrow-handover.html'],
     ['message', 'message.html']
   ],
   super_admin: [
